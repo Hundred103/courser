@@ -11,6 +11,7 @@ import { QuizApiService } from '../../core/services/quiz-api.service';
 import { QuizScoreService } from '../../core/services/quiz-score.service';
 import { serverErrorMessage } from '../../core/utils/quiz-request.util';
 import { awardedQuestionScore, normalizeQuizScoring, questionMaxScore } from '../../core/utils/quiz-scoring.util';
+import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
 type QuizState =
   | { status: 'loading'; quiz: null; errorMessage: '' }
@@ -60,6 +61,7 @@ interface QuizPlaySessionSnapshot {
 @Component({
   selector: 'app-quiz-play-page',
   standalone: true,
+  imports: [LoadingWheelComponent],
   templateUrl: './quiz-play-page.component.html',
   styleUrl: './quiz-play-page.component.css',
 })

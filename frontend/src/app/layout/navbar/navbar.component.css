@@ -313,7 +313,20 @@
     justify-self: start;
   }
 
-  .topbar .compact-back { font-size: 1.25rem; }
+  .topbar .compact-back {
+    padding-inline: 0.55rem;
+  }
+
+  .compact-back .nav-chevron {
+    width: 1.2rem;
+    height: 1.2rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.35;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+
   .compact-quizzes { gap: .25rem; }
   .compact-quizzes svg {
     width: 1rem;

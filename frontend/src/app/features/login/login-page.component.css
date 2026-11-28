@@ -1,6 +1,13 @@
 .auth-view {
   display: grid;
   place-items: center;
+  width: 100%;
+}
+
+@media (max-width: 640px) {
+  .auth-view {
+    place-items: start stretch;
+  }
 }
 
 .auth-card {

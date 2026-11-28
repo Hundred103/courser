@@ -21,7 +21,7 @@
   </div>
 
   @if (isLoading()) {
-    <p class="status-text">Ładowanie quizu...</p>
+    <app-loading-wheel label="Ładowanie quizu…" />
   } @else if (errorMessage()) {
     <p class="status-text error">{{ errorMessage() }}</p>
   } @else if (quiz(); as quizData) {
@@ -78,7 +78,9 @@
                   type="button"
                   (click)="goPrevious()"
                   aria-label="Poprzednie pytanie">
-                  &larr;
+                  <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M15 5 L8 12 L15 19" />
+                  </svg>
                 </button>
               }
             </div>
@@ -98,7 +100,9 @@
                   type="button"
                   (click)="goNext()"
                   aria-label="Następne pytanie">
-                  &rarr;
+                  <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 5 L16 12 L9 19" />
+                  </svg>
                 </button>
               }
             </div>

@@ -3,11 +3,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { QuizApiService } from '../../core/services/quiz-api.service';
 import { QuizPlayDTO, RankingLeaderboardDTO } from '../../core/models/quiz.model';
 import { QuestionPlayDTO } from '../../core/models/question.model';
+import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
 @Component({
   selector: 'app-quiz-details-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, LoadingWheelComponent],
   templateUrl: './quiz-details-page.component.html',
   styleUrl: './quiz-details-page.component.css',
 })

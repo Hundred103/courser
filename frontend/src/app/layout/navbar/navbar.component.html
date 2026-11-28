@@ -3,7 +3,11 @@
     <a class="brand" routerLink="/">Courser</a>
     @if (!isHome()) {
       <button class="compact-nav compact-back primary-button squircle" type="button" aria-label="Strona główna"
-        (click)="returnHome.emit()">←</button>
+        (click)="returnHome.emit()">
+        <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5 L8 12 L15 19" />
+        </svg>
+      </button>
     } @else {
       <button class="compact-nav compact-quizzes secondary-button squircle" type="button" aria-haspopup="dialog"
         aria-controls="quiz-drawer" [attr.aria-expanded]="quizDrawerOpen()" (click)="openQuizDrawer.emit()">

@@ -262,22 +262,24 @@ h2 {
   flex: 0 0 auto;
 }
 
-.options-menu button:hover {
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .options-menu button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .options-menu .danger-option:hover {
+    background: rgba(255, 80, 80, 0.12);
+  }
 }
 
 .options-menu .danger-option {
   color: var(--error-text);
 }
 
-.options-menu .danger-option:hover {
-  background: rgba(255, 80, 80, 0.12);
-}
-
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 30;
   display: grid;
   place-items: center;
   background: rgba(10, 11, 14, 0.62);
@@ -344,28 +346,39 @@ h2 {
 
 .share-expiration-list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.42rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
 }
 
 .share-expiration-option {
   cursor: pointer;
-  min-height: 2.25rem;
+  touch-action: manipulation;
+  min-height: 2.75rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
-  padding: 0.5rem 0.38rem;
+  padding: 0.55rem 0.45rem;
   color: var(--text-main);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.95rem;
   font-weight: 800;
   text-align: center;
   background: rgba(255, 255, 255, 0.055);
   outline: none;
 }
 
-.share-expiration-option:hover:not(:disabled) {
-  border-color: rgba(var(--accent-rgb), 0.46);
-  background: rgba(var(--accent-rgb), 0.08);
+.share-expiration-option.wide {
+  grid-column: span 2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .share-expiration-option:hover:not(:disabled, .active) {
+    border-color: rgba(var(--accent-rgb), 0.46);
+    background: rgba(var(--accent-rgb), 0.08);
+  }
+}
+
+.share-expiration-option:focus {
+  outline: none;
 }
 
 .share-expiration-option:focus-visible {
@@ -607,14 +620,35 @@ h2 {
   }
 }
 
+:host(.mobile-library) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  /* Keep visible so position:fixed confirm sheets are not clipped by this host. */
+  overflow: visible;
+}
+
 :host(.mobile-library) .sidebar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
   backdrop-filter: none;
+  overflow: hidden;
 }
 
 :host(.mobile-library) .sidebar-heading { display: none; }
+:host(.mobile-library) .sidebar-actions,
+:host(.mobile-library) .sidebar-divider,
+:host(.mobile-library) .sidebar-heading,
+:host(.mobile-library) .sidebar-status {
+  flex: 0 0 auto;
+}
+
 :host(.mobile-library) .sidebar-actions .primary-button { padding-inline: .45rem; }
 :host(.mobile-library) .quiz-item { gap: .45rem; }
 :host(.mobile-library) .quiz-actions { gap: .25rem; }
@@ -623,6 +657,32 @@ h2 {
 :host(.mobile-library) .quiz-item:first-child .options-menu {
   top: calc(100% + .35rem);
   bottom: auto;
+}
+
+:host(.mobile-library) .quiz-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: -0.15rem;
+  padding-inline: 0.15rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+:host(.mobile-library) .quiz-list::-webkit-scrollbar {
+  width: 3px;
+}
+
+:host(.mobile-library) .quiz-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:host(.mobile-library) .quiz-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 @media (max-width: 560px) {
@@ -638,7 +698,19 @@ h2 {
 }
 
 @media (max-width: 600px) {
-  .share-expiration-list { grid-template-columns: minmax(0, 1fr); }
+  .share-expiration-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .share-expiration-option {
+    min-height: 2.9rem;
+    font-size: 1rem;
+  }
+
+  .share-expiration-option.wide {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 460px) {
