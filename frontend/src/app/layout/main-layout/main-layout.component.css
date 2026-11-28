@@ -69,3 +69,9 @@ app-navbar {
     margin-top: 1rem;
   }
 }
+
+@media (width < 901px) {
+  app-navbar {
+    padding-block: max(0.7rem, var(--safe-area-top));
+  }
+}
