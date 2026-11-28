@@ -1,0 +1,17 @@
+<div
+  class="loading-wheel"
+  [class.compact]="compact()"
+  role="status"
+  [attr.aria-label]="label()"
+>
+  <div class="loading-wheel-core" aria-hidden="true">
+    <svg class="loading-wheel-ring" viewBox="0 0 48 48">
+      <circle class="track" cx="24" cy="24" r="18" />
+      <circle class="arc" cx="24" cy="24" r="18" />
+    </svg>
+    <span class="loading-wheel-mark">C</span>
+  </div>
+  @if (showLabel()) {
+    <p class="loading-wheel-label">{{ label() }}</p>
+  }
+</div>

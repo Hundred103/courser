@@ -11,11 +11,12 @@ import { QuizScoreService } from '../../core/services/quiz-score.service';
 import { buildQuizZip } from '../../core/utils/quiz-zip.util';
 import { quizRequestErrorMessage } from '../../core/utils/quiz-request.util';
 import { normalizeQuizLimits } from '../../core/models/quiz-limits.model';
+import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, LoadingWheelComponent],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
 })
@@ -295,6 +296,8 @@ export class SidebarComponent {
     this.shareCode.set('');
     this.shareError.set('');
     this.shareCopied.set(false);
+    // Clear sticky :focus/:hover paint left by touch taps on option chips.
+    queueMicrotask(() => (document.activeElement as HTMLElement | null)?.blur?.());
   }
 
   cancelShareQuiz(): void {

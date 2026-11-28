@@ -5,6 +5,17 @@ body {
   background: var(--bg-0);
   color-scheme: dark;
   scroll-behavior: smooth;
+  touch-action: manipulation;
+}
+
+button,
+a,
+input,
+textarea,
+select,
+label,
+summary {
+  touch-action: manipulation;
 }
 
 :root {

@@ -48,7 +48,7 @@
         <button type="button" [class.active]="period() === item.id" [attr.aria-pressed]="period() === item.id" (click)="period.set(item.id)">{{ item.label }}</button>
       }
     </nav>
-    @if (loading()) { <p class="notice" role="status">Ładowanie statystyk…</p> }
+    @if (loading()) { <app-loading-wheel label="Ładowanie statystyk…" [compact]="true" /> }
     @else if (error()) { <div class="notice" role="alert">Nie udało się pobrać statystyk. <button type="button" (click)="load()">Spróbuj ponownie</button></div> }
     @else {
       <div class="cards">

@@ -410,14 +410,24 @@
 }
 
 .nav-button {
+  display: inline-grid;
+  place-items: center;
   width: 46px;
   height: 46px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text-accent);
   cursor: pointer;
-  font-size: 1.25rem;
-  font-weight: 900;
   background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-button .nav-chevron {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.35;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
 .nav-button:hover:not(:disabled) {

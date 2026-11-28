@@ -6,6 +6,7 @@ import { fromEvent, map } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { DailyStatistics, QuizScoreService } from '../../core/services/quiz-score.service';
 import { SidebarComponent } from '../../layout/sidebar/sidebar.component';
+import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
 type Period = 'today' | 'week' | 'month' | 'year' | 'all';
 type Metric = 'questions' | 'quizzes' | 'effectiveness';
@@ -13,7 +14,7 @@ interface Bucket { label: string; quizzes: number; questions: number; sum: numbe
 interface ChartScale { min: number; max: number; ticks: readonly number[]; intervals: number; hasNegative: boolean; }
 
 @Component({
-  selector: 'app-home-page', standalone: true, imports: [NgTemplateOutlet, RouterLink, SidebarComponent],
+  selector: 'app-home-page', standalone: true, imports: [NgTemplateOutlet, RouterLink, SidebarComponent, LoadingWheelComponent],
   templateUrl: './home-page.component.html', styleUrl: './home-page.component.css',
 })
 export class HomePageComponent {

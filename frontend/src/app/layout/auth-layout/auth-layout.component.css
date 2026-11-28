@@ -96,15 +96,20 @@
 
 @media (max-width: 640px) {
   .auth-shell {
-    align-items: stretch;
+    align-content: start;
+    align-items: start;
+    justify-items: center;
+    overflow-x: hidden;
+    overflow-y: auto;
     padding:
-      max(4.5rem, calc(var(--safe-area-top) + 3.5rem))
+      max(4.25rem, calc(var(--safe-area-top) + 3.1rem))
       max(1rem, var(--safe-area-right))
-      max(1rem, var(--safe-area-bottom))
+      max(1.25rem, var(--safe-area-bottom))
       max(1rem, var(--safe-area-left));
   }
 
   .brand-backdrop {
+    top: 18%;
     font-size: clamp(4.6rem, 19vw, 7rem);
     transform: translate(-50%, -58%) scaleX(1.02) scaleY(1.06);
   }
@@ -115,7 +120,7 @@
   }
 
   .auth-stage {
-    display: grid;
-    align-items: center;
+    width: min(460px, 100%);
+    align-self: start;
   }
 }
