@@ -1,8 +1,3 @@
-.details-shell {
-  min-height: calc(100vh - 120px);
-  padding: 1.2rem;
-}
-
 .view-shell > .top-actions {
   display: none;
 }
@@ -314,10 +309,6 @@
 }
 
 @media (max-width: 768px) {
-  .details-shell {
-    padding: 0.95rem;
-  }
-
   .details-header {
     flex-direction: column;
     align-items: flex-start;
@@ -325,10 +316,6 @@
 }
 
 @media (max-width: 560px) {
-  .details-shell {
-    padding: 0.75rem;
-  }
-
   .top-actions .primary-button {
     width: 100%;
     text-align: center;

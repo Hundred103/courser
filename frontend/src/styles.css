@@ -8,6 +8,7 @@ body {
 }
 
 :root {
+  --page-content-padding: 1.2rem;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-right: env(safe-area-inset-right, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -184,7 +185,19 @@ a,
   color: var(--error-text);
 }
 
-.view-shell,
+.view-shell {
+  border-block: 1px solid transparent;
+  padding-block: var(--page-content-padding);
+}
+
+@media (max-width: 768px) {
+  :root { --page-content-padding: 0.95rem; }
+}
+
+@media (max-width: 560px) {
+  :root { --page-content-padding: 0.75rem; }
+}
+
 .quiz-play,
 .question-card,
 .welcome-tile,
