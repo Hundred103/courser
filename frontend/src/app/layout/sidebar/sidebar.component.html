@@ -12,7 +12,7 @@
   </div>
 
   @if (isLoading()) {
-    <p class="sidebar-status">Ładowanie quizów...</p>
+    <app-loading-wheel label="Ładowanie quizów…" [compact]="true" />
   } @else if (errorMessage()) {
     <p class="sidebar-status error">{{ errorMessage() }}</p>
   } @else if (hasQuizzes()) {

@@ -9,6 +9,7 @@ import { QuizApiService } from '../../core/services/quiz-api.service';
 import { readImageFile } from '../../core/utils/image.util';
 import { MAX_QUIZ_TITLE_LENGTH, copyTitle, quizRequestErrorMessage } from '../../core/utils/quiz-request.util';
 import { normalizeQuizScoring, QuizScoring } from '../../core/utils/quiz-scoring.util';
+import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
 const NEW_QUIZ_SCORING: QuizScoring = {
   mode: 'default',
@@ -43,7 +44,7 @@ interface DraftSnapshot {
 @Component({
   selector: 'app-quiz-create-page',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LoadingWheelComponent],
   templateUrl: './quiz-create-page.component.html',
   styleUrl: './quiz-create-page.component.css',
 })

@@ -21,7 +21,7 @@
   </div>
 
   @if (isLoading()) {
-    <p class="status-text">Ładowanie quizu...</p>
+    <app-loading-wheel label="Ładowanie quizu…" />
   } @else if (errorMessage()) {
     <p class="status-text error">{{ errorMessage() }}</p>
   } @else if (quiz(); as quizData) {

@@ -27,6 +27,9 @@
     </button>
   </div>
 
+  @if (isLoadingQuiz()) {
+    <app-loading-wheel label="Ładowanie quizu…" />
+  } @else {
   <article class="quiz-create squircle fade-in">
     <header class="create-header">
       <input
@@ -431,6 +434,7 @@
       </button>
     </footer>
   </article>
+  }
 
   @if (showAuthPrompt()) {
     <div class="confirm-overlay">
