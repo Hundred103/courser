@@ -264,7 +264,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: .35rem;
-    padding: .45rem .55rem;
+    padding: 0 calc(.55rem + 1px);
+    border: 0;
+    background: none;
+    backdrop-filter: none;
   }
 
   .topbar-start {
