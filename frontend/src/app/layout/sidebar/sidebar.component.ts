@@ -295,6 +295,8 @@ export class SidebarComponent {
     this.shareCode.set('');
     this.shareError.set('');
     this.shareCopied.set(false);
+    // Clear sticky :focus/:hover paint left by touch taps on option chips.
+    queueMicrotask(() => (document.activeElement as HTMLElement | null)?.blur?.());
   }
 
   cancelShareQuiz(): void {

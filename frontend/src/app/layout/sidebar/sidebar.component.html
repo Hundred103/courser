@@ -232,6 +232,7 @@
                 class="share-expiration-option"
                 type="button"
                 role="option"
+                [class.wide]="option.value === null"
                 [class.active]="shareExpiresInSeconds() === option.value"
                 [attr.aria-selected]="shareExpiresInSeconds() === option.value"
                 [disabled]="busyQuizId() === quizToShare.id"
