@@ -2,7 +2,7 @@
 .home-layout { display: grid; gap: 1rem; align-items: start; }
 .dashboard { display: grid; gap: 1.5rem; max-width: 1440px; margin: 0 auto; }
 .dashboard-body { display: grid; gap: 1.5rem; min-width: 0; }
-.dashboard-header { padding: .6rem .15rem 2rem; }
+.dashboard-header { padding: calc(var(--page-content-padding) + 1px) .15rem 2rem; }
 .eyebrow { display: block; color: var(--accent-bright); font-size: .72rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: .6rem; }
 h1, h2, p { margin: 0; }
 h1 { color: var(--text-title); font-size: clamp(2rem, 4vw, 3.2rem); letter-spacing: -.04em; line-height: 1.1; }
@@ -143,17 +143,6 @@ p { color: var(--text-soft); line-height: 1.55; }
 }
 
 .quiz-drawer::backdrop { background: rgba(10, 11, 14, .62); }
-
-.quiz-drawer[open] { animation: drawer-slide-in 220ms ease-out; }
-
-@media (prefers-reduced-motion: reduce) {
-  .quiz-drawer[open] { animation: none; }
-}
-
-@keyframes drawer-slide-in {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
-}
 
 .quiz-drawer-content {
   display: flex;

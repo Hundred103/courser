@@ -1,8 +1,3 @@
-.import-shell {
-  min-height: calc(100vh - 120px);
-  padding: 1.2rem;
-}
-
 .view-shell > .top-actions {
   display: none;
 }
@@ -15,16 +10,10 @@
 }
 
 .import-panel {
-  --surface-angle: 155deg;
-  --surface-from: rgba(32, 35, 42, 0.88);
-  --surface-to: rgba(16, 18, 22, 0.92);
   display: grid;
   gap: 1.2rem;
   width: min(1120px, 100%);
   margin: 0 auto;
-  padding: 1rem;
-  border: 1px solid var(--edge);
-  background: linear-gradient(var(--surface-angle), var(--surface-from), var(--surface-to));
 }
 
 .section-info {
@@ -340,8 +329,6 @@ h2 {
 }
 
 @media (max-width: 768px) {
-  .import-shell,
-  .import-panel,
   .upload-area,
   .template-panel,
   .code-import-panel {
