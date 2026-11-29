@@ -21,8 +21,10 @@ export class QuizDetailsPageComponent {
   readonly errorMessage = signal('');
   readonly showImportedBanner = signal(false);
   readonly ranking = signal<RankingLeaderboardDTO | null>(null);
+  readonly rankingLoading = signal(false);
 
   readonly questionCount = computed(() => this.quiz()?.questions.length ?? 0);
+  readonly showRankingColumn = computed(() => this.quiz()?.rankingEnabled === true);
 
   readonly expandedQuestions = signal<Set<number>>(new Set());
 
@@ -37,8 +39,16 @@ export class QuizDetailsPageComponent {
         this.quiz.set(quiz);
         this.isLoading.set(false);
         if (quiz.rankingEnabled && quiz.id > 0) {
+          this.rankingLoading.set(true);
           this.quizApi.getRankingLeaderboard(quiz.id).subscribe({
-            next: (ranking) => this.ranking.set(ranking.leaderboard.length > 0 ? ranking : null),
+            next: (ranking) => {
+              this.ranking.set(ranking.leaderboard.length > 0 ? ranking : null);
+              this.rankingLoading.set(false);
+            },
+            error: () => {
+              this.ranking.set(null);
+              this.rankingLoading.set(false);
+            },
           });
         }
       },

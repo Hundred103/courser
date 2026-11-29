@@ -72,39 +72,48 @@
 
           <div class="quiz-controls">
             <div class="control-side left">
-              @if (canGoPrevious()) {
+              <button
+                class="nav-button squircle"
+                type="button"
+                [disabled]="!canGoPrevious()"
+                (click)="goPrevious()"
+                aria-label="Poprzednie pytanie">
+                <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 5 L8 12 L15 19" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="submit-actions">
+              <button
+                class="submit-button primary-button squircle"
+                type="button"
+                [disabled]="!canCheckCurrentQuestion()"
+                (click)="checkCurrentQuestion()">
+                Sprawdź
+              </button>
+              @if (isLastQuestion()) {
                 <button
-                  class="nav-button squircle"
+                  class="save-button primary-button squircle"
                   type="button"
-                  (click)="goPrevious()"
-                  aria-label="Poprzednie pytanie">
-                  <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M15 5 L8 12 L15 19" />
-                  </svg>
+                  [disabled]="resultReady()"
+                  (click)="requestSaveQuiz()">
+                  Zapisz
                 </button>
               }
             </div>
 
-            <button
-              class="submit-button primary-button squircle"
-              type="button"
-              [disabled]="!canCheckCurrentQuestion()"
-              (click)="checkCurrentQuestion()">
-              {{ checkButtonLabel() }}
-            </button>
-
             <div class="control-side right">
-              @if (canGoNext()) {
-                <button
-                  class="nav-button squircle"
-                  type="button"
-                  (click)="goNext()"
-                  aria-label="Następne pytanie">
-                  <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9 5 L16 12 L9 19" />
-                  </svg>
-                </button>
-              }
+              <button
+                class="nav-button squircle"
+                type="button"
+                [disabled]="!canGoNext()"
+                (click)="goNext()"
+                aria-label="Następne pytanie">
+                <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 5 L16 12 L9 19" />
+                </svg>
+              </button>
             </div>
           </div>
 

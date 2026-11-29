@@ -175,14 +175,12 @@ export class QuizPlayPageComponent {
   readonly canGoPrevious = computed(() => this.currentIndex() > 0);
   readonly canGoNext = computed(() => this.currentIndex() < this.totalQuestions() - 1);
   readonly isLastQuestion = computed(() => this.currentIndex() === this.totalQuestions() - 1);
-  readonly checkButtonLabel = computed(() => (this.isLastQuestion() ? 'Sprawdź i zakończ' : 'Sprawdź'));
   readonly isStudyMode = computed(() => this.runOptions().studyMode === true);
   readonly isLoggedIn = this.authService.isLoggedIn;
   readonly canLeaveQuiz = computed(() => this.resultReady() || this.checkedQuestions().size === 0);
   readonly hasUnansweredQuestions = computed(() => {
-    const currentQuestionId = this.currentQuestion()?.runId;
     const checkedQuestions = this.checkedQuestions();
-    return this.questions().some((question) => question.runId !== currentQuestionId && !checkedQuestions.has(question.runId));
+    return this.questions().some((question) => !checkedQuestions.has(question.runId));
   });
   readonly currentQuestionChecked = computed(() => {
     const question = this.currentQuestion();
@@ -444,23 +442,25 @@ export class QuizPlayPageComponent {
       return;
     }
 
-    if (this.isLastQuestion() && this.hasUnansweredQuestions()) {
+    this.finishCurrentQuestionCheck(question);
+  }
+
+  requestSaveQuiz(): void {
+    if (this.resultReady()) {
+      return;
+    }
+
+    if (this.hasUnansweredQuestions()) {
       this.showIncompleteConfirm.set(true);
       return;
     }
 
-    this.finishCurrentQuestionCheck(question);
+    this.commitQuizFinish();
   }
 
   confirmFinishQuiz(): void {
-    const question = this.currentQuestion();
-
-    if (!question || !this.canCheckCurrentQuestion()) {
-      return;
-    }
-
     this.showIncompleteConfirm.set(false);
-    this.finishCurrentQuestionCheck(question);
+    this.commitQuizFinish();
   }
 
   cancelFinishQuiz(): void {
@@ -769,10 +769,22 @@ export class QuizPlayPageComponent {
     if (this.isStudyMode()) {
       this.lastCheckedQuestionRunId.set(question.runId);
     }
+  }
 
-    if (!this.canGoNext()) {
-      this.resultReady.set(true);
+  private commitQuizFinish(): void {
+    if (this.resultReady()) {
+      return;
     }
+
+    const question = this.currentQuestion();
+    if (question && !this.checkedQuestions().has(question.runId)) {
+      const selectedAnswerIds = this.selectedAnswers()[question.runId] ?? [];
+      if (selectedAnswerIds.length > 0) {
+        this.finishCurrentQuestionCheck(question);
+      }
+    }
+
+    this.resultReady.set(true);
   }
 
   scheduleCurrentQuestion(placement: StudyPlacement): void {
