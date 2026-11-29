@@ -47,7 +47,7 @@
     min-height: 0;
   }
 
-  .sidebar:has(.options-menu) {
+  :host:has(.options-menu) {
     z-index: 13;
   }
 
@@ -228,16 +228,18 @@ h2 {
 }
 
 .options-menu {
-  position: absolute;
-  bottom: calc(100% + 0.35rem);
-  left: 0;
-  z-index: 10;
+  position: fixed;
+  z-index: 40;
   min-width: 11.5rem;
   padding: 0.35rem;
   border: 1px solid var(--edge-strong);
   border-radius: 12px;
   background: rgba(20, 21, 25, 0.98);
   box-shadow: 0 18px 35px rgba(0, 0, 0, 0.35);
+}
+
+.options-menu.place-above {
+  transform: translateY(-100%);
 }
 
 .options-menu button {
@@ -346,7 +348,7 @@ h2 {
 
 .share-expiration-list {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.55rem;
 }
 
@@ -364,10 +366,6 @@ h2 {
   text-align: center;
   background: rgba(255, 255, 255, 0.055);
   outline: none;
-}
-
-.share-expiration-option.wide {
-  grid-column: span 2;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -412,13 +410,19 @@ h2 {
   background: rgba(34, 197, 94, 0.08);
 }
 
-.share-code-box span {
+.share-code-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
   color: var(--text-title);
   font-family: Consolas, 'Courier New', monospace;
   font-size: clamp(1.25rem, 3vw, 1.85rem);
   font-weight: 900;
   letter-spacing: 0;
-  overflow-wrap: anywhere;
+  background: transparent;
+  outline: none;
+  caret-color: transparent;
 }
 
 .share-copy-button { min-width: 5.7rem; padding: .48rem .68rem; font-size: .82rem; }
@@ -652,15 +656,11 @@ h2 {
 :host(.mobile-library) .sidebar-actions .primary-button { padding-inline: .45rem; }
 :host(.mobile-library) .quiz-item { gap: .45rem; }
 :host(.mobile-library) .quiz-actions { gap: .25rem; }
-:host(.mobile-library) .quiz-item:has(.options-menu) { z-index: 1; }
-:host(.mobile-library) .options-menu { right: 0; left: auto; }
-:host(.mobile-library) .quiz-item:first-child .options-menu {
-  top: calc(100% + .35rem);
-  bottom: auto;
-}
+:host(.mobile-library) .quiz-item:has(.icon-button[aria-expanded="true"]) { z-index: 1; }
 
 :host(.mobile-library) .quiz-list {
   flex: 1 1 auto;
+  align-content: start;
   min-height: 0;
   margin-inline: -0.15rem;
   padding-inline: 0.15rem;
@@ -709,7 +709,7 @@ h2 {
   }
 
   .share-expiration-option.wide {
-    grid-column: 1 / -1;
+    grid-column: span 2;
   }
 }
 
@@ -739,10 +739,5 @@ h2 {
 
   .quiz-item .primary-button {
     flex: 1 1 auto;
-  }
-
-  .options-menu {
-    left: auto;
-    right: 0;
   }
 }

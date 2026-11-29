@@ -144,6 +144,18 @@
 
 .details-ranking { margin-top: 1.5rem; }
 
+.details-ranking .ranking-empty {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.details-ranking app-loading-wheel {
+  min-height: 5.5rem;
+  padding: 0.75rem 0.25rem;
+}
+
 @media (min-width: 700px) {
   .details-panel.has-ranking .details-header {
     width: calc(100% - 336px);

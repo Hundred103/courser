@@ -85,13 +85,24 @@
               }
             </div>
 
-            <button
-              class="submit-button primary-button squircle"
-              type="button"
-              [disabled]="!canCheckCurrentQuestion()"
-              (click)="checkCurrentQuestion()">
-              {{ checkButtonLabel() }}
-            </button>
+            <div class="submit-actions">
+              <button
+                class="submit-button primary-button squircle"
+                type="button"
+                [disabled]="!canCheckCurrentQuestion()"
+                (click)="checkCurrentQuestion()">
+                Sprawdź
+              </button>
+              @if (isLastQuestion()) {
+                <button
+                  class="save-button primary-button squircle"
+                  type="button"
+                  [disabled]="resultReady()"
+                  (click)="requestSaveQuiz()">
+                  Zapisz
+                </button>
+              }
+            </div>
 
             <div class="control-side right">
               @if (canGoNext()) {

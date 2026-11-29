@@ -30,6 +30,7 @@ export class SidebarComponent {
   private attemptsCountRequest?: Subscription;
 
   @ViewChild('titleInput') private titleInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('shareCodeInput') private shareCodeInput?: ElementRef<HTMLInputElement>;
 
   readonly quizzes = computed(() => this.quizApiService.quizList().quizzes);
   readonly isLoggedIn = this.authService.isLoggedIn;
@@ -37,6 +38,12 @@ export class SidebarComponent {
   readonly errorMessage = computed(() => this.quizApiService.quizList().status === 'error' ? 'Nie udało się pobrać listy quizów.' : '');
   readonly hasQuizzes = computed(() => this.quizzes().length > 0);
   readonly openMenuQuizId = signal<number | null>(null);
+  readonly menuAnchor = signal<{ top: number; right: number; place: 'above' | 'below' } | null>(null);
+  readonly openMenuQuiz = computed(() => {
+    const id = this.openMenuQuizId();
+    if (id === null) return null;
+    return this.quizzes().find((quiz) => quiz.id === id) ?? null;
+  });
   readonly quizMenuOpened = output<void>();
   readonly editingQuizId = signal<number | null>(null);
   readonly draftTitle = signal('');
@@ -66,22 +73,44 @@ export class SidebarComponent {
   closeMenuOnOutsideClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
 
-    if (!target.closest('.quiz-options')) {
+    if (!target.closest('.quiz-options') && !target.closest('.options-menu')) {
       this.closeQuizMenu();
     }
+  }
+
+  @HostListener('window:resize')
+  closeMenuOnResize(): void {
+    this.closeQuizMenu();
   }
 
   closeQuizMenu(): boolean {
     if (this.openMenuQuizId() === null) return false;
     this.openMenuQuizId.set(null);
+    this.menuAnchor.set(null);
     return true;
   }
 
   toggleMenu(quizId: number, event: MouseEvent): void {
     event.stopPropagation();
     const nextQuizId = this.openMenuQuizId() === quizId ? null : quizId;
+    if (nextQuizId === null) {
+      this.closeQuizMenu();
+      return;
+    }
+
+    const button = event.currentTarget as HTMLElement;
+    const rect = button.getBoundingClientRect();
+    const menuHeight = 292;
+    const gap = 8;
+    const place = rect.top >= menuHeight + gap ? 'above' : 'below';
+
+    this.menuAnchor.set({
+      top: place === 'above' ? rect.top - gap : rect.bottom + gap,
+      right: Math.max(8, window.innerWidth - rect.right),
+      place,
+    });
     this.openMenuQuizId.set(nextQuizId);
-    if (nextQuizId !== null) this.quizMenuOpened.emit();
+    this.quizMenuOpened.emit();
   }
 
   requestCreateQuiz(): void {
@@ -331,16 +360,51 @@ export class SidebarComponent {
       });
   }
 
+  selectShareCode(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    input.select();
+    input.setSelectionRange(0, input.value.length);
+  }
+
   copyShareCode(): void {
     const code = this.shareCode();
+    if (!code) return;
+    this.shareError.set('');
 
-    if (!code || !navigator.clipboard) {
+    // Keep copy synchronous for Safari — awaiting clipboard first drops the user-gesture token.
+    const input = this.shareCodeInput?.nativeElement;
+    if (input) {
+      const wasReadOnly = input.readOnly;
+      input.readOnly = false;
+      input.focus({ preventScroll: true });
+      input.select();
+      input.setSelectionRange(0, code.length);
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        input.readOnly = wasReadOnly;
+      }
+
+      if (copied) {
+        this.shareCopied.set(true);
+        input.blur();
+        return;
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && window.isSecureContext && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(code).then(
+        () => this.shareCopied.set(true),
+        () => this.shareError.set('Nie udało się skopiować. Zaznacz kod i skopiuj ręcznie.'),
+      );
       return;
     }
 
-    navigator.clipboard.writeText(code).then(() => {
-      this.shareCopied.set(true);
-    });
+    this.shareError.set('Nie udało się skopiować. Zaznacz kod i skopiuj ręcznie.');
   }
 
   rankingPositionLabel(quiz: QuizRawDTO): string | null {
