@@ -101,6 +101,19 @@ public class QuizService {
         return save(quiz);
     }
 
+    @Transactional
+    public Quiz createCopy(QuizCreateDTO dto, Long ownerUserId) {
+        Quiz quiz = mapperDTO.toQuizEntity(dto);
+        quiz.setOwnerUserId(ownerUserId);
+        quiz.setTitle(nextCopyTitle(quiz.getTitle(), ownerUserId));
+        return save(quiz);
+    }
+
+    private String nextCopyTitle(String title, Long ownerUserId) {
+        quizRepository.lockCopyTitles(ownerUserId);
+        return mapperDTO.copyTitle(title, quizRepository.findTitlesByOwnerUserId(ownerUserId));
+    }
+
     /** Ensure private ranking version if missing. */
     private Quiz save(Quiz quiz) {
         Quiz saved = quizRepository.save(quiz);
@@ -183,7 +196,7 @@ public class QuizService {
     public Quiz fork(Long id, Long ownerUserId) {
         Quiz source = findByIdAndOwnerUserId(id, ownerUserId);
         Quiz copy = copyQuiz(source, questionRepository.findWholeByQuizId(source.getId()), ownerUserId);
-        copy.setTitle(mapperDTO.copyTitle(source.getTitle()));
+        copy.setTitle(nextCopyTitle(source.getTitle(), ownerUserId));
         return save(copy);
     }
 
@@ -202,7 +215,7 @@ public class QuizService {
             quiz.setTitle(snapshot.title());
             mapperDTO.applyLimits(quiz, snapshot.limits());
         } else if (request.rankingVersionId() != null && !migratingGuestQuiz) {
-            quiz.setTitle(mapperDTO.copyTitle(dto.title()));
+            quiz.setTitle(nextCopyTitle(dto.title(), ownerUserId));
         }
 
         if (migratingGuestQuiz) {

@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
@@ -15,6 +18,7 @@ public class MapperDTO {
     /** quizzes.title is VARCHAR(255). */
     public static final int MAX_TITLE_LENGTH = 255;
     private static final String COPY_SUFFIX = " (kopia)";
+    private static final Pattern COPY_SUFFIXES = Pattern.compile("(?: \\(kopia\\)(?:\\([0-9]+\\))?)+$");
 
     private final MediaStorageService mediaStorageService;
 
@@ -28,9 +32,38 @@ public class MapperDTO {
         return title;
     }
 
-    public String copyTitle(String title) {
-        String base = title == null ? "" : title;
-        return base.substring(0, Math.min(base.length(), MAX_TITLE_LENGTH - COPY_SUFFIX.length())) + COPY_SUFFIX;
+    public String copyTitle(String title, List<String> existingTitles) {
+        String source = title == null ? "" : title;
+        var sourceSuffix = COPY_SUFFIXES.matcher(source);
+        String base = source;
+        if (sourceSuffix.find()) {
+            base = source.substring(0, sourceSuffix.start());
+            if (source.length() >= MAX_TITLE_LENGTH - 1) {
+                // Numbered suffixes may have shortened an earlier copy of a long title.
+                String suffix = sourceSuffix.group();
+                for (String existing : existingTitles) {
+                    String existingBase = COPY_SUFFIXES.matcher(existing).replaceFirst("");
+                    if (existingBase.length() > base.length() && titleWithSuffix(existingBase, suffix).equals(source)) {
+                        base = existingBase;
+                    }
+                }
+            }
+        }
+
+        var occupied = new HashSet<>(existingTitles);
+        for (int number = 0; ; number++) {
+            String suffix = number == 0 ? COPY_SUFFIX : COPY_SUFFIX + "(" + number + ")";
+            String candidate = titleWithSuffix(base, suffix);
+            if (!occupied.contains(candidate)) return candidate;
+        }
+    }
+
+    private String titleWithSuffix(String base, String suffix) {
+        int end = Math.min(base.length(), MAX_TITLE_LENGTH - suffix.length());
+        if (end > 0 && end < base.length() && Character.isSurrogatePair(base.charAt(end - 1), base.charAt(end))) {
+            end--;
+        }
+        return base.substring(0, end) + suffix;
     }
 
     public QuizRawDTO toQuizRawDTO(Quiz quiz, long questionCount, Integer rankingPosition) {

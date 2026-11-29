@@ -43,8 +43,10 @@ public class QuizController {
     }
 
     @PostMapping
-    public ResponseEntity<QuizRawDTO> createQuiz(@RequestHeader("X-User-Id") Long userId, @RequestBody QuizCreateDTO dto) {
-        return created(quizService.create(dto, userId));
+    public ResponseEntity<QuizRawDTO> createQuiz(@RequestHeader("X-User-Id") Long userId,
+                                                @RequestParam(defaultValue = "false") boolean asCopy,
+                                                @RequestBody QuizCreateDTO dto) {
+        return created(asCopy ? quizService.createCopy(dto, userId) : quizService.create(dto, userId));
     }
 
     @PostMapping("/{id}/share-codes")

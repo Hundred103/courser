@@ -11,10 +11,32 @@ export const QUIZ_TOO_LARGE_MESSAGE =
   'Quiz jest za duży do wysłania naraz (limit 30 MB razem z nowymi obrazami). Zmniejsz albo usuń część obrazów.';
 
 const COPY_SUFFIX = ' (kopia)';
+const COPY_SUFFIXES = /(?: \(kopia\)(?:\([0-9]+\))?)+$/;
+
+function titleWithSuffix(base: string, suffix: string): string {
+  const prefix = base.slice(0, MAX_QUIZ_TITLE_LENGTH - suffix.length).replace(/[\uD800-\uDBFF]$/, '');
+  return prefix + suffix;
+}
 
 /** Match MapperDTO.copyTitle. */
-export function copyTitle(title: string): string {
-  return title.substring(0, MAX_QUIZ_TITLE_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX;
+export function copyTitle(title: string, existingTitles: readonly string[]): string {
+  const sourceSuffix = title.match(COPY_SUFFIXES)?.[0];
+  let base = title.replace(COPY_SUFFIXES, '');
+  if (sourceSuffix && title.length >= MAX_QUIZ_TITLE_LENGTH - 1) {
+    for (const existing of existingTitles) {
+      const existingBase = existing.replace(COPY_SUFFIXES, '');
+      if (existingBase.length > base.length && titleWithSuffix(existingBase, sourceSuffix) === title) {
+        base = existingBase;
+      }
+    }
+  }
+
+  const occupied = new Set(existingTitles);
+  for (let number = 0; ; number++) {
+    const suffix = number === 0 ? COPY_SUFFIX : COPY_SUFFIX + '(' + number + ')';
+    const candidate = titleWithSuffix(base, suffix);
+    if (!occupied.has(candidate)) return candidate;
+  }
 }
 
 export class QuizUserError extends Error {}

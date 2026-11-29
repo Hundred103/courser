@@ -156,9 +156,23 @@ class QuizServiceRankingRulesTest {
     @Test
     void titlesAreLimitedToTheColumnLength() {
         assertThatThrownBy(() -> mapperDTO.validTitle("x".repeat(256))).isInstanceOf(IllegalArgumentException.class);
-        assertThat(mapperDTO.copyTitle("x".repeat(255))).hasSize(255).endsWith(" (kopia)");
-        assertThat(mapperDTO.copyTitle("Quiz")).isEqualTo("Quiz (kopia)");
+        String title = "x".repeat(255);
+        String firstCopy = mapperDTO.copyTitle(title, List.of());
+        assertThat(firstCopy).hasSize(255).endsWith(" (kopia)");
+        String numberedCopy = mapperDTO.copyTitle(title, List.of(firstCopy));
+        assertThat(numberedCopy).hasSize(255).endsWith(" (kopia)(1)");
+        assertThat(mapperDTO.copyTitle(numberedCopy, List.of(title, firstCopy, numberedCopy)))
+                .hasSize(255).endsWith(" (kopia)(2)");
+        assertThat(mapperDTO.copyTitle("Quiz", List.of())).isEqualTo("Quiz (kopia)");
         assertThatThrownBy(() -> mapperDTO.validTitle("  ")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void copyTitlesUseTheFirstFreeNumberForOriginalAndAlreadyCopiedTitles() {
+        var titles = List.of("Geografia (kopia)", "Geografia (kopia)(2)");
+        assertThat(mapperDTO.copyTitle("Geografia", titles)).isEqualTo("Geografia (kopia)(1)");
+        assertThat(mapperDTO.copyTitle("Geografia (kopia)(2)", titles)).isEqualTo("Geografia (kopia)(1)");
+        assertThat(mapperDTO.copyTitle("Geografia (kopia) (kopia)", titles)).isEqualTo("Geografia (kopia)(1)");
     }
 
     @Test
@@ -236,6 +250,20 @@ class QuizServiceRankingRulesTest {
         assertThat(copy.getTitle()).isEqualTo("Quiz (kopia)");
         assertThat(copy.getQuestions().getFirst().getImageKey()).isEqualTo("a".repeat(64) + ".png");
         assertThat(copy.getRankingVersion()).isNotSameAs(source.getRankingVersion());
+    }
+
+    @Test
+    void editedCopyUsesTheSameTitleSequenceAsARegularCopy() {
+        var payload = dto(POINTS, List.of(new AnswerCreateDTO("a", true, null)));
+        var source = quizService.create(payload, OWNER);
+        when(quizRepository.findByIdAndOwnerUserId(1L, OWNER)).thenReturn(Optional.of(source));
+        when(questionRepository.findWholeByQuizId(1L)).thenReturn(source.getQuestions());
+        when(quizRepository.findTitlesByOwnerUserId(OWNER))
+                .thenReturn(List.of("Quiz", "Quiz (kopia)"), List.of("Quiz", "Quiz (kopia)", "Quiz (kopia)(1)"));
+
+        assertThat(quizService.fork(1L, OWNER).getTitle()).isEqualTo("Quiz (kopia)(1)");
+        assertThat(quizService.createCopy(payload, OWNER).getTitle()).isEqualTo("Quiz (kopia)(2)");
+        assertThat(source.getTitle()).isEqualTo("Quiz");
     }
 
     private RankingFinishDTO finish(QuizScoringDTO scoring, List<AnswerCreateDTO> answers, List<Integer> selected) {
