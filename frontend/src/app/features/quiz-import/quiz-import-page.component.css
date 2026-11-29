@@ -329,6 +329,14 @@ h2 {
 }
 
 @media (max-width: 768px) {
+  .import-panel {
+    gap: 0.75rem;
+  }
+
+  .import-content-spacer {
+    margin-top: 0.15rem;
+  }
+
   .upload-area,
   .template-panel,
   .code-import-panel {
