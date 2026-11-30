@@ -84,7 +84,7 @@
               </button>
             </div>
 
-            <div class="submit-actions">
+            <div class="submit-actions" [class.single-action]="!isLastQuestion()">
               <button
                 class="submit-button primary-button squircle"
                 type="button"
@@ -92,15 +92,13 @@
                 (click)="checkCurrentQuestion()">
                 Sprawdź
               </button>
-              @if (isLastQuestion()) {
-                <button
-                  class="save-button primary-button squircle"
-                  type="button"
-                  [disabled]="resultReady()"
-                  (click)="requestSaveQuiz()">
-                  Zapisz
-                </button>
-              }
+              <button
+                class="save-button primary-button squircle"
+                type="button"
+                [disabled]="!isLastQuestion() || resultReady()"
+                (click)="requestSaveQuiz()">
+                Zapisz
+              </button>
             </div>
 
             <div class="control-side right">

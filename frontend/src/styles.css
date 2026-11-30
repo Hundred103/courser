@@ -8,6 +8,10 @@ body {
   touch-action: manipulation;
 }
 
+html:has(app-quiz-play-page) {
+  scrollbar-gutter: stable;
+}
+
 button,
 a,
 input,
