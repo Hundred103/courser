@@ -137,6 +137,7 @@ public class QuizService {
         QuizShareCode shareCode = QuizShareCode.builder()
                 .rankingVersion(version)
                 .code(generateUniqueShareCode())
+                .sharedTitle(quiz.getTitle())
                 .createdByUserId(ownerUserId)
                 .expiresAt(expiresAt)
                 .build();
@@ -146,8 +147,11 @@ public class QuizService {
 
     @Transactional
     public Quiz importByShareCode(String rawCode, Long ownerUserId) {
-        QuizRankingVersion version = findRankingVersionByShareCode(rawCode);
-        Quiz copiedQuiz = mapperDTO.toQuizEntity(readSnapshot(version));
+        QuizShareCode shareCode = findShareCode(rawCode);
+        QuizRankingVersion version = shareCode.getRankingVersion();
+        Quiz copiedQuiz = mapperDTO.toQuizEntity(readSharedQuiz(shareCode));
+        quizRepository.lockCopyTitles(ownerUserId);
+        copiedQuiz.setTitle(mapperDTO.importTitle(copiedQuiz.getTitle(), quizRepository.findTitlesByOwnerUserId(ownerUserId)));
         copiedQuiz.setOwnerUserId(ownerUserId);
         copiedQuiz.setRankingVersion(version);
         markImportIfShared(version, ownerUserId);
@@ -166,7 +170,7 @@ public class QuizService {
     public Quiz update(Long id, Long ownerUserId, QuizCreateDTO dto) {
         Quiz quiz = findByIdAndOwnerUserId(id, ownerUserId);
         QuizRankingVersion previousVersion = quiz.getRankingVersion();
-        quiz.setTitle(mapperDTO.validTitle(dto.title()));
+        updateQuizTitle(quiz, dto.title());
         mapperDTO.applyScoring(quiz, dto.scoring());
         mapperDTO.applyLimits(quiz, dto.limits());
         boolean customScoring = quiz.getScoringMode() == ScoringMode.CUSTOM;
@@ -187,8 +191,14 @@ public class QuizService {
     @Transactional
     public Quiz updateTitle(Long id, Long ownerUserId, QuizEditTitleDTO dto) {
         Quiz quiz = findByIdAndOwnerUserId(id, ownerUserId);
-        quiz.setTitle(mapperDTO.validTitle(dto.title()));
+        updateQuizTitle(quiz, dto.title());
         return quiz;
+    }
+
+    private void updateQuizTitle(Quiz quiz, String requestedTitle) {
+        String title = mapperDTO.validTitle(requestedTitle);
+        if (!title.equals(quiz.getTitle())) quiz.setGuestImportSourceTitle(null);
+        quiz.setTitle(title);
     }
 
     /** Server fork: images shared by media key. */
@@ -210,14 +220,12 @@ public class QuizService {
                 .filter(version -> version.getContentHash().equals(importedContentHash))
                 .orElse(null);
         if (matchingVersion != null) {
-            // Matching version: title/limits from snapshot (not in content hash).
+            // Keep the archived title and restore the matching version's quiz limits.
             QuizCreateDTO snapshot = readSnapshot(matchingVersion);
-            quiz.setTitle(snapshot.title());
             mapperDTO.applyLimits(quiz, snapshot.limits());
-        } else if (request.rankingVersionId() != null && !migratingGuestQuiz) {
-            quiz.setTitle(nextCopyTitle(dto.title(), ownerUserId));
         }
 
+        quizRepository.lockCopyTitles(ownerUserId);
         if (migratingGuestQuiz) {
             // Guest migration: dedupe by ranking version id, not title/limits.
             Optional<Quiz> existing = matchingVersion != null
@@ -227,6 +235,12 @@ public class QuizService {
                 return existing.get();
             }
         }
+        String importedTitle = mapperDTO.importTitle(quiz.getTitle(), quizRepository.findTitlesByOwnerUserId(ownerUserId));
+        if (migratingGuestQuiz && matchingVersion == null && !importedTitle.equals(quiz.getTitle())) {
+            // Remember the source title so retrying guest migration can find the renamed quiz.
+            quiz.setGuestImportSourceTitle(quiz.getTitle());
+        }
+        quiz.setTitle(importedTitle);
         quiz.setOwnerUserId(ownerUserId);
         if (matchingVersion != null) {
             quiz.setRankingVersion(matchingVersion);
@@ -422,13 +436,23 @@ public class QuizService {
     }
 
     @Transactional(readOnly = true)
-    public QuizRankingVersion findRankingVersionByShareCode(String rawCode) {
+    public QuizShareCodePreviewDTO previewByShareCode(String rawCode) {
+        QuizShareCode shareCode = findShareCode(rawCode);
+        return new QuizShareCodePreviewDTO(readSharedQuiz(shareCode), shareCode.getRankingVersion().getId().toString());
+    }
+
+    private QuizShareCode findShareCode(String rawCode) {
         QuizShareCode shareCode = quizShareCodeRepository.findByCode(normalizeShareCode(rawCode))
                 .orElseThrow(() -> new EntityNotFoundException("Nie znaleziono kodu udostępniania."));
         if (shareCode.getExpiresAt() != null && !shareCode.getExpiresAt().isAfter(LocalDateTime.now())) {
             throw new EntityNotFoundException("Kod udostępniania wygasł.");
         }
-        return shareCode.getRankingVersion();
+        return shareCode;
+    }
+
+    private QuizCreateDTO readSharedQuiz(QuizShareCode shareCode) {
+        QuizCreateDTO snapshot = readSnapshot(shareCode.getRankingVersion());
+        return new QuizCreateDTO(shareCode.getSharedTitle(), snapshot.questions(), snapshot.scoring(), snapshot.limits());
     }
 
     public QuizCreateDTO readSnapshot(QuizRankingVersion version) {
@@ -462,15 +486,18 @@ public class QuizService {
     }
 
     private Optional<Quiz> findIdenticalQuizByOwnerUserId(Long ownerUserId, Quiz candidate) {
-        String candidateHash = fullQuizContentHash(candidate, candidate.getQuestions());
+        String title = candidate.getTitle();
+        String candidateHash = fullQuizContentHash(candidate, candidate.getQuestions(), title);
         return quizRepository.findByOwnerUserIdOrderByIdAsc(ownerUserId).stream()
-                .filter(existing -> candidateHash.equals(fullQuizContentHash(existing, questionRepository.findWholeByQuizId(existing.getId()))))
+                .filter(existing -> title.equals(existing.getTitle()) || title.equals(existing.getGuestImportSourceTitle()))
+                .filter(existing -> candidateHash.equals(fullQuizContentHash(
+                        existing, questionRepository.findWholeByQuizId(existing.getId()), title)))
                 .findFirst();
     }
 
-    private String fullQuizContentHash(Quiz quiz, List<Question> questions) {
+    private String fullQuizContentHash(Quiz quiz, List<Question> questions, String title) {
         ObjectNode root = objectMapper.createObjectNode();
-        root.put("title", quiz.getTitle());
+        root.put("title", title);
         root.set("questions", objectMapper.valueToTree(questions.stream().map(this::toQuestionCreateDTO).toList()));
         root.set("scoring", objectMapper.valueToTree(mapperDTO.toScoringDto(quiz)));
         root.set("limits", objectMapper.valueToTree(mapperDTO.toLimitsDto(quiz)));

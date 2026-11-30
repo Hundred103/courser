@@ -27,6 +27,9 @@ public class QuizShareCode {
     @Column(nullable = false, length = 10)
     private String code;
 
+    @Column(name = "shared_title", nullable = false, length = 255)
+    private String sharedTitle;
+
     @Column(name = "created_by_user_id", nullable = false)
     private Long createdByUserId;
 

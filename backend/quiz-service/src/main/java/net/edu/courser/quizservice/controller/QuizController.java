@@ -73,8 +73,7 @@ public class QuizController {
     /** Public guest preview for local store. */
     @PostMapping("/share-code-preview")
     public QuizShareCodePreviewDTO previewByCode(@RequestBody QuizImportByCodeDTO dto) {
-        QuizRankingVersion version = quizService.findRankingVersionByShareCode(dto.code());
-        return new QuizShareCodePreviewDTO(quizService.readSnapshot(version), version.getId().toString());
+        return quizService.previewByShareCode(dto.code());
     }
 
     @PostMapping("/{id}/fork")

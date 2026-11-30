@@ -58,6 +58,16 @@ public class MapperDTO {
         }
     }
 
+    public String importTitle(String title, List<String> existingTitles) {
+        var occupied = new HashSet<>(existingTitles);
+        if (!occupied.contains(title)) return title;
+
+        for (int number = 1; ; number++) {
+            String candidate = titleWithSuffix(title, " (" + number + ")");
+            if (!occupied.contains(candidate)) return candidate;
+        }
+    }
+
     private String titleWithSuffix(String base, String suffix) {
         int end = Math.min(base.length(), MAX_TITLE_LENGTH - suffix.length());
         if (end > 0 && end < base.length() && Character.isSurrogatePair(base.charAt(end - 1), base.charAt(end))) {
