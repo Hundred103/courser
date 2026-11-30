@@ -24,6 +24,12 @@ export class MainLayoutComponent {
     const page = this.activePage();
     return page instanceof QuizCreatePageComponent ? page : null;
   });
+  readonly quizPlay = computed(() => {
+    const page = this.activePage();
+    return page instanceof QuizPlayPageComponent && page.quiz() && page.currentQuestion() && !page.resultReady()
+      ? page
+      : null;
+  });
   private readonly navbar = viewChild.required(NavbarComponent);
 
   constructor() {

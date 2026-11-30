@@ -288,7 +288,7 @@
   }
 
   .topbar .compact-nav,
-  .topbar .editor-action,
+  .topbar .page-action,
   .topbar .account-login,
   .topbar .desktop-account {
     display: inline-flex;
@@ -297,7 +297,7 @@
   }
 
   .compact-nav,
-  .topbar .editor-action,
+  .topbar .page-action,
   .topbar .account-login,
   .account-trigger {
     min-height: 44px;
@@ -346,11 +346,11 @@
 
   .topbar.editing { grid-template-columns: auto minmax(0, 1fr); }
   .topbar.editing .brand,
-  .topbar.has-editor .desktop-account,
-  .topbar.has-editor .account-login { display: none; }
+  .topbar.has-page-action .desktop-account,
+  .topbar.has-page-action .account-login { display: none; }
   .topbar.editing .topbar-actions { grid-column: 2; }
 
-  .topbar .editor-action:disabled {
+  .topbar .page-action:disabled {
     opacity: .5;
     cursor: default;
     transform: none;
