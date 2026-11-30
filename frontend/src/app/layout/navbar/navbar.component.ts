@@ -71,7 +71,7 @@ export class NavbarComponent {
       return;
     }
     if (/\s/.test(username) || !/^[A-Za-z0-9]+$/.test(username)) {
-      this.settingsError.set('Użyj jednej nazwy z liter bez polskich znaków i cyfr.');
+      this.settingsError.set('Nazwa użytkownika może zawierać tylko litery A–Z i cyfry 0–9.');
       return;
     }
 
