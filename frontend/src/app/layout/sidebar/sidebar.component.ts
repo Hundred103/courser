@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, ViewChild, computed, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, ViewChild, afterNextRender, computed, inject, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
@@ -27,10 +27,14 @@ export class SidebarComponent {
   private readonly quizScoreService = inject(QuizScoreService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly touchScrollMedia = window.matchMedia('(hover: none) and (pointer: coarse)');
   private attemptsCountRequest?: Subscription;
+  private scrollEndTimer?: number;
 
   @ViewChild('titleInput') private titleInput?: ElementRef<HTMLInputElement>;
   @ViewChild('shareCodeInput') private shareCodeInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('optionsMenu') private optionsMenu?: ElementRef<HTMLDivElement>;
 
   readonly quizzes = computed(() => this.quizApiService.quizList().quizzes);
   readonly isLoggedIn = this.authService.isLoggedIn;
@@ -38,7 +42,13 @@ export class SidebarComponent {
   readonly errorMessage = computed(() => this.quizApiService.quizList().status === 'error' ? 'Nie udało się pobrać listy quizów.' : '');
   readonly hasQuizzes = computed(() => this.quizzes().length > 0);
   readonly openMenuQuizId = signal<number | null>(null);
-  readonly menuAnchor = signal<{ top: number; right: number; place: 'above' | 'below' } | null>(null);
+  readonly menuHiddenWhileScrolling = signal(false);
+  readonly menuAnchor = signal<{
+    top: number;
+    left: number | null;
+    right: number | null;
+    place: 'measuring' | 'above' | 'below';
+  } | null>(null);
   readonly openMenuQuiz = computed(() => {
     const id = this.openMenuQuizId();
     if (id === null) return null;
@@ -69,6 +79,10 @@ export class SidebarComponent {
     { label: 'Na zawsze', value: null },
   ];
 
+  constructor() {
+    this.destroyRef.onDestroy(() => window.clearTimeout(this.scrollEndTimer));
+  }
+
   @HostListener('document:click', ['$event'])
   closeMenuOnOutsideClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
@@ -79,12 +93,35 @@ export class SidebarComponent {
   }
 
   @HostListener('window:resize')
-  closeMenuOnResize(): void {
+  @HostListener('window:scroll')
+  closeMenuOnViewportChange(): void {
     this.closeQuizMenu();
+  }
+
+  onQuizListScroll(event: Event): void {
+    if (this.openMenuQuizId() === null) return;
+
+    if (!this.touchScrollMedia.matches) {
+      this.closeQuizMenu();
+      return;
+    }
+
+    // Hide without removing the menu while the browser is still scrolling the list.
+    this.menuHiddenWhileScrolling.set(true);
+    if (event.currentTarget && !('onscrollend' in event.currentTarget)) {
+      window.clearTimeout(this.scrollEndTimer);
+      this.scrollEndTimer = window.setTimeout(() => this.onQuizListScrollEnd(), 180);
+    }
+  }
+
+  onQuizListScrollEnd(): void {
+    if (this.menuHiddenWhileScrolling()) this.closeQuizMenu();
   }
 
   closeQuizMenu(): boolean {
     if (this.openMenuQuizId() === null) return false;
+    window.clearTimeout(this.scrollEndTimer);
+    this.menuHiddenWhileScrolling.set(false);
     this.openMenuQuizId.set(null);
     this.menuAnchor.set(null);
     return true;
@@ -92,6 +129,7 @@ export class SidebarComponent {
 
   toggleMenu(quizId: number, event: MouseEvent): void {
     event.stopPropagation();
+    if (this.menuHiddenWhileScrolling()) this.closeQuizMenu();
     const nextQuizId = this.openMenuQuizId() === quizId ? null : quizId;
     if (nextQuizId === null) {
       this.closeQuizMenu();
@@ -100,17 +138,40 @@ export class SidebarComponent {
 
     const button = event.currentTarget as HTMLElement;
     const rect = button.getBoundingClientRect();
-    const menuHeight = 292;
     const gap = 8;
-    const place = rect.top >= menuHeight + gap ? 'above' : 'below';
-
-    this.menuAnchor.set({
-      top: place === 'above' ? rect.top - gap : rect.bottom + gap,
-      right: Math.max(8, window.innerWidth - rect.right),
-      place,
-    });
+    const topInset = 8;
+    const opensToRight = window.matchMedia('(width > 620px)').matches;
+    const pendingAnchor = {
+      top: rect.bottom + gap,
+      left: opensToRight ? rect.left : null,
+      right: opensToRight ? null : Math.max(8, window.innerWidth - rect.right),
+      place: 'measuring' as const,
+    };
+    this.menuAnchor.set(pendingAnchor);
     this.openMenuQuizId.set(nextQuizId);
     this.quizMenuOpened.emit();
+
+    afterNextRender({
+      read: () => {
+        if (this.menuAnchor() !== pendingAnchor || this.openMenuQuizId() !== nextQuizId) return;
+
+        const menu = this.optionsMenu?.nativeElement;
+        if (!menu) {
+          this.closeQuizMenu();
+          return;
+        }
+
+        const viewportTop = window.visualViewport?.offsetTop ?? 0;
+        const menuHeight = menu.getBoundingClientRect().height;
+        const fitsAbove = rect.top - viewportTop >= menuHeight + gap + topInset;
+
+        this.menuAnchor.set({
+          ...pendingAnchor,
+          top: fitsAbove ? rect.top - gap : pendingAnchor.top,
+          place: fitsAbove ? 'above' : 'below',
+        });
+      },
+    }, { injector: this.injector });
   }
 
   requestCreateQuiz(): void {

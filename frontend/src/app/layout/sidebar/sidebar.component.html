@@ -16,7 +16,7 @@
   } @else if (errorMessage()) {
     <p class="sidebar-status error">{{ errorMessage() }}</p>
   } @else if (hasQuizzes()) {
-    <ul class="quiz-list">
+    <ul class="quiz-list" (scroll)="onQuizListScroll($event)" (scrollend)="onQuizListScrollEnd()">
       @for (quiz of quizzes(); track quiz.id) {
         <li class="quiz-item fade-in">
           @if (editingQuizId() === quiz.id) {
@@ -80,11 +80,16 @@
 @if (openMenuQuiz(); as menuQuiz) {
   @if (menuAnchor(); as anchor) {
     <div
+      #optionsMenu
       class="options-menu"
       role="menu"
       [class.place-above]="anchor.place === 'above'"
+      [class.scroll-hidden]="menuHiddenWhileScrolling()"
+      [inert]="menuHiddenWhileScrolling()"
       [style.top.px]="anchor.top"
+      [style.left.px]="anchor.left"
       [style.right.px]="anchor.right"
+      [style.visibility]="anchor.place === 'measuring' ? 'hidden' : null"
     >
       <button type="button" role="menuitem" (click)="copyQuiz(menuQuiz)">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
