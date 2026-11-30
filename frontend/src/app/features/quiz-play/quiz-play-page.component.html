@@ -97,7 +97,7 @@
                 type="button"
                 [disabled]="!isLastQuestion() || resultReady()"
                 (click)="requestSaveQuiz()">
-                Zapisz
+                {{ finishButtonLabel() }}
               </button>
             </div>
 

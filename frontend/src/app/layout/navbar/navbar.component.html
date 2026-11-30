@@ -37,7 +37,7 @@
 
     @if (quizPlay(); as player) {
       <button class="desktop-nav page-action primary-button squircle" type="button" (click)="player.requestSaveQuiz()">
-        Zapisz
+        {{ player.finishButtonLabel() }}
       </button>
     }
 
