@@ -3,6 +3,7 @@
     [isHome]="!!home()"
     [quizDrawerOpen]="home()?.quizDrawerOpen() ?? false"
     [editor]="editor()"
+    [quizPlay]="quizPlay()"
     (createQuiz)="requestCreateQuiz()"
     (openQuizDrawer)="home()?.openQuizDrawer()"
     (returnHome)="requestHome()"

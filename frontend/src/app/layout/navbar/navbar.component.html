@@ -1,4 +1,4 @@
-<header class="topbar squircle" [class.editing]="editor()?.isEditMode()" [class.has-editor]="!!editor()">
+<header class="topbar squircle" [class.editing]="editor()?.isEditMode()" [class.has-page-action]="!!editor() || !!quizPlay()">
   <div class="topbar-start">
     <a class="brand" routerLink="/">Courser</a>
     @if (!isHome()) {
@@ -25,17 +25,23 @@
 
     @if (editor(); as quizEditor) {
       @if (quizEditor.isEditMode()) {
-        <button class="desktop-nav editor-action primary-button squircle" type="button" [disabled]="!quizEditor.canUndoChanges()" (click)="quizEditor.undoChanges()">
+        <button class="desktop-nav page-action primary-button squircle" type="button" [disabled]="!quizEditor.canUndoChanges()" (click)="quizEditor.undoChanges()">
           Cofnij zmiany
         </button>
       }
-      <button class="desktop-nav editor-action primary-button squircle" type="button"
+      <button class="desktop-nav page-action primary-button squircle" type="button"
         [disabled]="!quizEditor.canSave()" [title]="quizEditor.saveButtonTitle()" (click)="quizEditor.saveQuiz()">
         {{ quizEditor.isSaving() ? 'Zapisywanie...' : 'Zapisz quiz' }}
       </button>
     }
 
-    @if (isHome() || editor()) {
+    @if (quizPlay(); as player) {
+      <button class="desktop-nav page-action primary-button squircle" type="button" (click)="player.requestSaveQuiz()">
+        {{ player.finishButtonLabel() }}
+      </button>
+    }
+
+    @if (isHome() || editor() || quizPlay()) {
       <span class="account-divider" aria-hidden="true"></span>
     }
 

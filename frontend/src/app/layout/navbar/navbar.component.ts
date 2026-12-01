@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ACCENT_OPTIONS, AccentColor, DEFAULT_ACCENT_COLOR } from '../../core/models/theme.model';
 import type { QuizCreatePageComponent } from '../../features/quiz-create/quiz-create-page.component';
+import type { QuizPlayPageComponent } from '../../features/quiz-play/quiz-play-page.component';
 
 @Component({
   selector: 'app-navbar',
@@ -21,6 +22,7 @@ export class NavbarComponent {
   readonly isHome = input(false);
   readonly quizDrawerOpen = input(false);
   readonly editor = input<QuizCreatePageComponent | null>(null);
+  readonly quizPlay = input<QuizPlayPageComponent | null>(null);
   readonly createQuiz = output<void>();
   readonly openQuizDrawer = output<void>();
   readonly returnHome = output<void>();
@@ -69,7 +71,7 @@ export class NavbarComponent {
       return;
     }
     if (/\s/.test(username) || !/^[A-Za-z0-9]+$/.test(username)) {
-      this.settingsError.set('Użyj jednej nazwy z liter bez polskich znaków i cyfr.');
+      this.settingsError.set('Nazwa użytkownika może zawierać tylko litery A–Z i cyfry 0–9.');
       return;
     }
 

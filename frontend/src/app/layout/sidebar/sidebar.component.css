@@ -47,10 +47,6 @@
     min-height: 0;
   }
 
-  :host:has(.options-menu) {
-    z-index: 13;
-  }
-
   .sidebar .sidebar-actions,
   .sidebar .sidebar-divider {
     display: none;
@@ -240,6 +236,11 @@ h2 {
 
 .options-menu.place-above {
   transform: translateY(-100%);
+}
+
+.options-menu.scroll-hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .options-menu button {

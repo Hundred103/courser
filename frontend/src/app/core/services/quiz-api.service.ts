@@ -82,13 +82,14 @@ export class QuizApiService {
     );
   }
 
-  createQuiz(dto: QuizCreateDTO): Observable<QuizRawDTO> {
+  createQuiz(dto: QuizCreateDTO, asCopy = false): Observable<QuizRawDTO> {
     if (!this.authService.getCurrentUser()) {
       return throwError(() => new Error('Login required'));
     }
 
     const epoch = this.authService.getSessionGeneration();
-    return sendIfQuizFits(dto, () => this.http.post<QuizRawDTO>(this.apiUrl, dto)).pipe(
+    const options = asCopy ? { params: { asCopy: 'true' } } : {};
+    return sendIfQuizFits(dto, () => this.http.post<QuizRawDTO>(this.apiUrl, dto, options)).pipe(
       tap((quiz) => this.withSession(epoch, () => this.addToList(quiz))),
     );
   }
@@ -184,7 +185,9 @@ export class QuizApiService {
       const epoch = this.authService.getSessionGeneration();
       return defer(() => {
         const dto = this.guestQuizStorage.toCreateDtoById(id);
-        return dto ? of(this.guestQuizStorage.create({ ...dto, title: copyTitle(dto.title) })) : throwError(() => new Error('Local quiz not found'));
+        if (!dto) return throwError(() => new Error('Local quiz not found'));
+        const existingTitles = this.guestQuizStorage.getAllRaw().map(quiz => quiz.title);
+        return of(this.guestQuizStorage.create({ ...dto, title: copyTitle(dto.title, existingTitles) }));
       }).pipe(tap((quiz) => this.withSession(epoch, () => this.addToList(quiz))));
     }
 

@@ -21,6 +21,8 @@ public class Quiz {
     private List<Question> questions = new ArrayList<>();
     @Column(nullable = false)
     private String title;
+    @Column(name = "guest_import_source_title", length = 255)
+    private String guestImportSourceTitle;
     @Column(name = "owner_user_id", nullable = false)
     private Long ownerUserId;
     @Enumerated(EnumType.STRING)
