@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
@@ -143,6 +143,7 @@ export class QuizPlayPageComponent {
   readonly checkedQuestions = signal<ReadonlySet<number>>(new Set());
   readonly questions = signal<QuizQuestionInstance[]>([]);
   readonly currentIndex = signal(0);
+  readonly finishButtonLabel = signal<'Zapisz' | 'Zakończ'>('Zakończ');
   readonly resultReady = signal(false);
   readonly resultSaved = signal(false);
   readonly resultSaveConfirmed = signal(false);
@@ -264,6 +265,8 @@ export class QuizPlayPageComponent {
         const configuredRandomQuestions = normalizeQuizLimits(quiz.limits).randomQuestionOrder;
         const randomQuestions = this.runOptions().randomQuestionOrder ?? configuredRandomQuestions;
         const studyMode = this.runOptions().studyMode === true;
+        const ranked = quiz.rankingEnabled && quiz.id > 0 && !studyMode && untracked(this.isLoggedIn);
+        this.finishButtonLabel.set(ranked ? 'Zapisz' : 'Zakończ');
         this.playSessionActive.set(false);
         this.resetQuizProgress();
 

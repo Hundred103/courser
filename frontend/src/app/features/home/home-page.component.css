@@ -6,6 +6,7 @@
 .eyebrow { display: block; color: var(--accent-bright); font-size: .72rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; margin-bottom: .6rem; }
 h1, h2, p { margin: 0; }
 h1 { color: var(--text-title); font-size: clamp(2rem, 4vw, 3.2rem); letter-spacing: -.04em; line-height: 1.1; }
+.dashboard-header h1 { overflow-wrap: anywhere; }
 h2 { color: var(--text-title); font-size: 1.35rem; margin-bottom: .45rem; }
 p { color: var(--text-soft); line-height: 1.55; }
 .dashboard-header p { margin-top: .7rem; }

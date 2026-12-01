@@ -37,7 +37,7 @@
 
 .create-section-divider {
   height: 1px;
-  margin: 0.3rem 0;
+  margin: 1.025rem 0;
   background: linear-gradient(
     90deg,
     transparent,
@@ -684,12 +684,12 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .question-nav-button .nav-label-full { display: none; }
   .question-nav-button .nav-label-short { display: inline; }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 630px) {
   .question-nav-button .nav-label { display: none; }
 }
 
@@ -707,7 +707,7 @@
   }
 
   .question-navigation {
-    gap: 0.55rem;
+    gap: 5.2rem;
   }
 
   .control-side {

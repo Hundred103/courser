@@ -103,7 +103,7 @@ export class RegisterPageComponent {
     }
 
     if (!/^[A-Za-z0-9]+$/.test(username)) {
-      return 'Użyj tylko liter bez polskich znaków i cyfr.';
+      return 'Nazwa użytkownika może zawierać tylko litery A–Z i cyfry 0–9.';
     }
 
     return null;

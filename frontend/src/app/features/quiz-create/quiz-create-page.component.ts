@@ -7,7 +7,7 @@ import { QuizCreateDTO, QuizPlayDTO } from '../../core/models/quiz.model';
 import { AuthService } from '../../core/services/auth.service';
 import { QuizApiService } from '../../core/services/quiz-api.service';
 import { readImageFile } from '../../core/utils/image.util';
-import { MAX_QUIZ_TITLE_LENGTH, copyTitle, quizRequestErrorMessage } from '../../core/utils/quiz-request.util';
+import { MAX_QUIZ_TITLE_LENGTH, quizRequestErrorMessage } from '../../core/utils/quiz-request.util';
 import { normalizeQuizScoring, QuizScoring } from '../../core/utils/quiz-scoring.util';
 import { LoadingWheelComponent } from '../../shared/loading-wheel/loading-wheel.component';
 
@@ -665,7 +665,7 @@ export class QuizCreatePageComponent implements OnDestroy {
     }
 
     const saveRequest = createCopy && quizId
-      ? this.quizApiService.createQuiz({ ...dto, title: copyTitle(dto.title) })
+      ? this.quizApiService.createQuiz(dto, true)
       : quizId ? this.quizApiService.updateQuiz(quizId, dto) : this.quizApiService.createQuiz(dto);
 
     saveRequest.pipe(finalize(() => this.isSaving.set(false))).subscribe({

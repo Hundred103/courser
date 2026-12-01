@@ -43,8 +43,10 @@ public class QuizController {
     }
 
     @PostMapping
-    public ResponseEntity<QuizRawDTO> createQuiz(@RequestHeader("X-User-Id") Long userId, @RequestBody QuizCreateDTO dto) {
-        return created(quizService.create(dto, userId));
+    public ResponseEntity<QuizRawDTO> createQuiz(@RequestHeader("X-User-Id") Long userId,
+                                                @RequestParam(defaultValue = "false") boolean asCopy,
+                                                @RequestBody QuizCreateDTO dto) {
+        return created(asCopy ? quizService.createCopy(dto, userId) : quizService.create(dto, userId));
     }
 
     @PostMapping("/{id}/share-codes")
@@ -71,8 +73,7 @@ public class QuizController {
     /** Public guest preview for local store. */
     @PostMapping("/share-code-preview")
     public QuizShareCodePreviewDTO previewByCode(@RequestBody QuizImportByCodeDTO dto) {
-        QuizRankingVersion version = quizService.findRankingVersionByShareCode(dto.code());
-        return new QuizShareCodePreviewDTO(quizService.readSnapshot(version), version.getId().toString());
+        return quizService.previewByShareCode(dto.code());
     }
 
     @PostMapping("/{id}/fork")
