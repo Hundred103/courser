@@ -93,14 +93,14 @@ Each section has the same shape:
    - `PUT /api/quizzes/{id}` for an edited one;
    - `POST /api/quizzes/{id}/fork` for "save as a copy" (no body; the server copies the quiz itself with `copyQuiz()`, keeping image keys).
 
-   **Size limits.** One request may be at most 30 MB (`client_max_body_size` in `frontend/nginx.conf`), and only newly added images travel as data. `sendIfQuizFits()` (`frontend/core/utils/quiz-request.util.ts`) measures the request first and shows a clear message instead of a generic error. The title can have at most 255 characters, the column size, and that limit is checked in the editor, the import and `MapperDTO.validTitle()`. A "(kopia)" title is shortened to fit (`copyTitle()`). `QuizServiceApplication` raises Jackson's text limit so a 16 MB image (about 22 million characters as a data URL) can be read.
+   **Size limits.** One request may be at most 30 MB (`client_max_body_size` in `frontend/nginx.conf`), and only newly added images travel as data. `sendIfQuizFits()` (`frontend/core/utils/quiz-request.util.ts`) measures the request first and shows a clear message instead of a generic error. The title can have at most 255 characters, the column size, and that limit is checked in the editor, the import and `MapperDTO.validTitle()`. Forks and ranking copies use `copyTitle(title, existingTitles)`: first free name among `… (kopia)`, `… (kopia)(1)`, `… (kopia)(2)`, … (shortened to fit 255). Imports use `importTitle(title, existingTitles)`: keep the title if free, otherwise `… (1)`, `… (2)`, … — without the `(kopia)` suffix. `QuizServiceApplication` raises Jackson's text limit so a 16 MB image (about 22 million characters as a data URL) can be read.
 4. On the server, `QuizController` calls `MapperDTO.toQuizEntity()` (`quiz-service/dto/MapperDTO.java`):
    - `normalizeScoring()` fills in defaults and refuses odd numbers (more than 2 decimals, or outside 0–99.99);
    - `applyLimits()` stores "random question order" and "show correct answers";
    - then a **loop over the questions, carrying each question's position (`index`)**, calls `toQuestionEntity()`, which copies the answers and calls `applyImage(question, image, index)` (see section 5).
 5. `QuizService.save()` (`quiz-service/service/QuizService.java`) stores the quiz and immediately gives it its own **ranking version** (see section 7).
 6. **Editing** loads the quiz with `GET /api/quizzes/{id}`. Existing images come back as short addresses like `/media/3fa…c1.png`, not as data. `QuizService.update()` **throws away all old questions and rebuilds them** from the incoming DTO (`orphanRemoval` on `Quiz.questions`), so question ids change after every edit. If the content changed, the quiz gets a new ranking version.
-7. **Renaming** from the sidebar is a lighter call: `PATCH /api/quizzes/{id}` goes to `QuizService.updateTitle()` and only touches the title.
+7. **Renaming** from the sidebar is a lighter call: `PATCH /api/quizzes/{id}` goes to `QuizService.updateTitle()` and only touches the title. If the title actually changes, `guest_import_source_title` on that quiz row is cleared (`updateQuizTitle()`).
 
 ---
 
@@ -187,16 +187,16 @@ Every parameter survives the round trip:
 | Rename from the sidebar | `updateTitle()` | unchanged | kept |
 | Edit: title, random order or "show correct answers" only | `update()` | unchanged | kept |
 | Edit: questions, answers, points, scoring or image, **nobody has joined yet** | `update()` | **new version** | old leaderboard left behind; the quiz starts a fresh, empty one |
-| Same kind of edit, **someone has joined** (`has_logged_import = true`) | editor: `requestRankingCopyForAction()`; server: `update()` throws `RANKING_COPY_REQUIRED` | original unchanged | editor warns first; confirming saves the edit as a **"(kopia)" fork** with its own new version, and the shared leaderboard stays intact |
-| "Copy" in the sidebar / "save as copy" | `fork()` | new version, same hash | separate, empty leaderboard |
-| Create a share code | `createShareCode()` | reused if the hash matches | kept |
-| Someone else redeems the share code (logged in) | `importByShareCode()` | **same version**; `has_logged_import` becomes `true` | shared; the owner's content edits now require a copy |
-| The owner redeems their own share code | `importByShareCode()` | **same version**; `has_logged_import` stays `false` | the owner gets a second copy and can still edit freely |
+| Same kind of edit, **someone has joined** (`has_logged_import = true`) | editor: `requestRankingCopyForAction()`; server: `update()` throws `RANKING_COPY_REQUIRED` | original unchanged | editor warns first; confirming saves the edit as a fork titled with `copyTitle` (`(kopia)` / `(kopia)(n)`) and its own new version; the shared leaderboard stays intact |
+| "Copy" in the sidebar / "save as copy" | `fork()` / `createCopy()` | new version, same hash | separate, empty leaderboard; title from `copyTitle` |
+| Create a share code | `createShareCode()` | reused if the hash matches | kept; stores `shared_title` = current quiz title on `quiz_share_codes` |
+| Someone else redeems the share code (logged in) | `importByShareCode()` | **same version**; `has_logged_import` becomes `true` | shared; quiz title from `shared_title`, then `importTitle` if the owner already has that name |
+| The owner redeems their own share code | `importByShareCode()` | **same version**; `has_logged_import` stays `false` | second row; same title rules (`shared_title` + `importTitle`) |
 | Export to ZIP | `exportQuizArchive()` | reused if the hash matches; `versionId` written into `_ranking` | kept |
-| Import a ZIP with `_ranking.versionId` and **unchanged** content | `importArchive()` | **same version**; the title and limits come from the snapshot, not the ZIP | shared |
-| Import a ZIP whose content was edited, or whose version id is unknown | `importArchive()` | new version; title gets "(kopia)" | private, empty |
-| Import a plain JSON file | `importArchive()` | new version | private, empty |
-| A guest logs in and their local quizzes are uploaded | `importArchive(..., migratingGuestQuiz = true)` | joins the matching version; if the user already owns a quiz on that version (or an identical one), **the oldest such quiz is returned and no duplicate is made** | shared or kept |
+| Import a ZIP with `_ranking.versionId` and **unchanged** content | `importArchive()` | **same version**; **limits** come from the snapshot; **title stays from the archive** (then `importTitle` on collision) | shared |
+| Import a ZIP whose content was edited, or whose version id is unknown | `importArchive()` | new version; title from archive via `importTitle` (not `(kopia)`) | private, empty |
+| Import a plain JSON file | `importArchive()` | new version | private, empty; title via `importTitle` |
+| A guest logs in and their local quizzes are uploaded | `importArchive(..., migratingGuestQuiz = true)` | joins the matching version; if the user already owns a quiz on that version **or** an identical one matched by title / `guest_import_source_title`, **the oldest such quiz is returned and no duplicate is made** | shared or kept; if renamed with `(n)`, `guest_import_source_title` remembers the pre-rename title for later dedupe |
 
 **Worth knowing: the fingerprint is always taken from what was stored, never from what arrived.** The same picture can reach the server in two forms:
 - as a `/media/<key>` address, for an image that is already stored;
@@ -300,7 +300,7 @@ That's why `update()` and `importArchive()` first rebuild the quiz, which turns 
 1. `frontend/core/services/guest-quiz-storage.service.ts` keeps guest quizzes in `localStorage["guestQuizzes"]`. New ones get ids −2, −3, … so they can never clash with the server's positive ids.
    - Browsers give `localStorage` only a few MB, and images are stored inline. When a quiz doesn't fit, `saveQuizzes()` throws a readable `QuizUserError`, and the import page or sidebar shows it, suggesting a login.
 2. `QuizApiService` checks first: if the id is negative or nobody is logged in, it answers from local storage instead of calling the server. This covers listing, opening, deleting and importing.
-3. A guest can redeem a share code too. `POST /api/quizzes/share-code-preview` (public at the gateway) returns the snapshot and its `rankingVersionId`, which are kept locally.
+3. A guest can redeem a share code too. `POST /api/quizzes/share-code-preview` (public at the gateway) returns the quiz payload built like a code import (`shared_title` + snapshot body) and its `rankingVersionId`, which are kept locally.
 4. Guests can't play ranked runs, create share codes, or save stats.
 5. On login or registration, `QuizApiService.migrateGuestQuizzes()` uploads each local quiz one by one to `/import-archive` with `migratingGuestQuiz: true`. Each success is removed from local storage; failures stay for the next login. Section 7 explains how duplicates are avoided.
 
@@ -315,20 +315,21 @@ That's why `update()` and `importArchive()` first rebuild the quiz, which turns 
 2. `QuizService.createShareCode()`:
    - makes sure the quiz has an up-to-date ranking version;
    - generates a 10-character code (`generateUniqueShareCode()`) from an alphabet without look-alike characters (no `0/O`, `1/I`), and retries if the code is already taken;
-   - stores it in `quiz_share_codes`, pointing at the **ranking version**.
+   - stores it in `quiz_share_codes`, pointing at the **ranking version**, with `shared_title` set to the owner's current quiz title (frozen for that code).
 3. The code is shown and can be copied to the clipboard (`copyShareCode()`).
 
 ### Redeeming a code
 4. The receiver types it on the import page, `quiz-import-page.component.ts`. Spaces, dashes and lowercase letters are tolerated (`normalizeShareCode()` exists in both the frontend and the backend). The app sends `POST /api/quizzes/import-code`.
 5. `QuizService.importByShareCode()`:
    - finds the code and checks that it hasn't expired;
-   - reads the **snapshot** of the version;
-   - builds a new quiz for the receiver from it (images are reused by key, so no copying);
+   - builds the quiz from the version **snapshot** for questions/scoring/limits, but sets the **title from `shared_title`** on the code row (`readSharedQuiz()`);
+   - applies `importTitle` so the receiver does not clash with their own existing titles;
    - **attaches it to the same ranking version**, and marks the version as `has_logged_import` when the receiver isn't the only owner of that version.
 
 **Worth knowing:**
-- Because the code points at a snapshot, the receiver gets the quiz **as it was when the code was made**, even if the owner edited it afterwards.
+- Questions and scoring come from the ranking snapshot; the display title for a code import comes from `shared_title` at code creation time (not from later renames of the owner's live quiz row, and not from re-reading title out of an edited snapshot alone).
 - Once someone has redeemed it, the owner's content edits go into a copy (section 7), so the two people always compete on the same questions.
+- Column `quizzes.guest_import_source_title` is only for guest→account migration dedupe when `importTitle` had to add `(n)`.
 
 ---
 
