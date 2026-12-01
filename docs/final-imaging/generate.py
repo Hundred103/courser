@@ -765,6 +765,7 @@ def _er_tables() -> dict[str, str]:
         "quizzes": er_table("quizzes", "quizzes", [
             ("PK", "id", "BIGINT IDENTITY", True),
             ("", "title", "VARCHAR(255)", True),
+            ("", "guest_import_source_title", "VARCHAR(255)", False),
             ("FK", "owner_user_id", "BIGINT", True),
             ("FK", "ranking_version_id", "UUID", False),
             ("", "scoring_mode", "DEFAULT | CUSTOM", True),
@@ -774,7 +775,7 @@ def _er_tables() -> dict[str, str]:
             ("", "penalty_mode", "FRACTION | POINTS | PERCENT", True),
             ("", "random_question_order", "BOOLEAN = false", True),
             ("", "show_correct_answers", "BOOLEAN = true", True),
-        ], **T("teal", "teal", "teal_bg")),
+        ], notes=["guest_import_source_title: dedupe migracji gościa po importTitle"], **T("teal", "teal", "teal_bg")),
         "questions": er_table("questions", "questions", [
             ("PK", "id", "BIGINT IDENTITY", True),
             ("FK", "quiz_id", "BIGINT", True),
@@ -791,13 +792,14 @@ def _er_tables() -> dict[str, str]:
         "share": er_table("share", "quiz_share_codes", [
             ("PK", "id", "BIGINT IDENTITY", True),
             ("UQ", "code", "VARCHAR(10)", True),
+            ("", "shared_title", "VARCHAR(255)", True),
             ("FK", "ranking_version_id", "UUID", True),
             ("FK", "created_by_user_id", "BIGINT", True),
             ("FK", "quiz_id", "BIGINT", False),
             ("", "active", "BOOLEAN = true", True),
             ("", "created_at", "TIMESTAMP", True),
             ("", "expires_at", "TIMESTAMP", False),
-        ], **T("amber", "amber", "amber_bg")),
+        ], notes=["shared_title: tytuł zamrożony przy tworzeniu kodu"], **T("amber", "amber", "amber_bg")),
         "versions": er_table("versions", "quiz_ranking_versions", [
             ("PK", "id", "UUID", True),
             ("", "snapshot_json", "TEXT", True),
@@ -1051,14 +1053,14 @@ def lifecycle() -> str:
     {trigger("z_t", "POST /import-archive", "quiz.json + _ranking.versionId\\n(hash treści liczony na serwerze)")}
     {decision("z_d", "wersja istnieje\\ni hash zgodny?")}
     {outcome("z_join", ["quiz", "same"], "Nowy wiersz · tytuł i limity\\nze snapshotu wersji\\nhas_logged_import przy innym właścicielu")}
-    {outcome("z_priv", ["quiz", "version"], "Nowy wiersz „(kopia)”\\n+ prywatna wersja")}
+    {outcome("z_priv", ["quiz", "version"], "Nowy wiersz; tytuł importTitle\\n+ prywatna wersja")}
     z_t -> z_d;
     z_d -> z_join [{yes}];
     z_d -> z_priv [{no}];''')
 
     fork = lane("fork", "8. Fork / „Kopiuj”", "red", f'''
     {trigger("f_t", "POST /{id}/fork", "menu „Kopiuj” albo potwierdzenie\\npo RANKING_COPY_REQUIRED")}
-    {outcome("f_o", ["quiz", "version"], "Nowy wiersz „tytuł (kopia)”\\nzawsze nowy UUID wersji\\n(nawet przy tym samym hashu)\\nOryginał i jego wersja bez zmian")}
+    {outcome("f_o", ["quiz", "version"], "Nowy wiersz „(kopia)” / „(kopia)(n)”\\nzawsze nowy UUID wersji\\n(nawet przy tym samym hashu)\\nOryginał i jego wersja bez zmian")}
     f_t -> f_o;''')
 
     cleanup = lane("cleanup", "9. Usunięcie i sprzątanie", "muted", f'''
