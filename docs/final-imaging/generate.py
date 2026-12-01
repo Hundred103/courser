@@ -719,120 +719,119 @@ def domain_cluster(name: str, title: str, color: str, tint: str, body: str) -> s
   }}'''
 
 
-def database_schema(*, landscape: bool = False) -> str:
-    """landscape=True: wariant poziomy 16:9 (prezentacja)."""
+def _er_tables() -> dict[str, str]:
+    """Wspólne definicje tabel ER (stan po Liquibase 017/018/020)."""
     ic = make_icons()
     T = lambda key, color, tint: dict(accent=C[color], tint=C[tint], icon=ic[f"table_{key}"])  # noqa: E731
+    return {
+        "users": er_table("users", "users", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("", "username", "VARCHAR(255)", True),
+            ("UQ", "email", "VARCHAR(255)", True),
+            ("", "password", "VARCHAR(255) · BCrypt", True),
+            ("", "accent_color", "VARCHAR(16) = 'coral'", True),
+            ("", "created_at", "TIMESTAMP", False),
+            ("", "last_login", "TIMESTAMP", False),
+        ], notes=["email zapisywany w lower case", "UQ INDEX (lower(username))", "bez kolumny role"], **T("blue", "blue", "blue_bg")),
+        "refresh": er_table("refresh", "refresh_sessions", [
+            ("PK", "id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "family_id", "UUID", True),
+            ("UQ", "token_hash", "VARCHAR(64) · SHA-256", True),
+            ("", "created_at", "TIMESTAMP", True),
+            ("", "last_used_at", "TIMESTAMP", True),
+            ("", "expires_at", "TIMESTAMP", True),
+        ], notes=["IDX (expires_at) · IDX (family_id)", "family_id łączy rotowane klucze"], **T("blue", "blue", "blue_bg")),
+        "daily": er_table("daily", "user_daily_statistics", [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK", "activity_date", "DATE", True),
+            ("", "completed_quizzes", "BIGINT = 0", True),
+            ("", "checked_questions", "BIGINT = 0", True),
+            ("", "effectiveness_sum", "BIGINT = 0", True),
+            ("", "effectiveness_count", "BIGINT = 0", True),
+        ], **T("navy", "navy", "slate_bg")),
+        "summary": er_table("summary", "user_quiz_summary", [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK FK", "quiz_id", "BIGINT", True),
+            ("", "completed_count", "BIGINT = 0", True),
+            ("", "best_score", "INTEGER", False),
+            ("", "best_max_score", "INTEGER", False),
+        ], **T("navy", "navy", "slate_bg")),
+        "retry": er_table("retry", "user_statistics_retry_keys", [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK", "request_id", "UUID", True),
+            ("", "created_at", "TIMESTAMPTZ", True),
+        ], notes=["IDX (created_at) · usuwane po 7 dniach"], **T("navy", "navy", "slate_bg")),
+        "quizzes": er_table("quizzes", "quizzes", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("", "title", "VARCHAR(255)", True),
+            ("FK", "owner_user_id", "BIGINT", True),
+            ("FK", "ranking_version_id", "UUID", False),
+            ("", "scoring_mode", "DEFAULT | CUSTOM", True),
+            ("", "allow_negative_score", "BOOLEAN = false", True),
+            ("", "points_per_correct", "DOUBLE ≥ 0", True),
+            ("", "incorrect_penalty", "DOUBLE ≥ 0", True),
+            ("", "penalty_mode", "FRACTION | POINTS | PERCENT", True),
+            ("", "random_question_order", "BOOLEAN = false", True),
+            ("", "show_correct_answers", "BOOLEAN = true", True),
+        ], **T("teal", "teal", "teal_bg")),
+        "questions": er_table("questions", "questions", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "quiz_id", "BIGINT", True),
+            ("", "content", "TEXT", False),
+            ("", "image_key", "VARCHAR(160)", False),
+        ], notes=["kolejność: JPA @OrderBy id", "image_key → plik w wolumenie mediów", "bez BYTEA / image_filename"], **T("teal", "teal", "teal_bg")),
+        "answers": er_table("answers", "answers", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "question_id", "BIGINT", True),
+            ("", "content", "TEXT", False),
+            ("", "correct", "BOOLEAN", True),
+            ("", "points", "DOUBLE", False),
+        ], notes=["kolejność: JPA @OrderBy id", "points używane w trybie CUSTOM"], **T("teal", "teal", "teal_bg")),
+        "share": er_table("share", "quiz_share_codes", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("UQ", "code", "VARCHAR(10)", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "created_by_user_id", "BIGINT", True),
+            ("FK", "quiz_id", "BIGINT", False),
+            ("", "active", "BOOLEAN = true", True),
+            ("", "created_at", "TIMESTAMP", True),
+            ("", "expires_at", "TIMESTAMP", False),
+        ], **T("amber", "amber", "amber_bg")),
+        "versions": er_table("versions", "quiz_ranking_versions", [
+            ("PK", "id", "UUID", True),
+            ("", "snapshot_json", "TEXT", True),
+            ("", "content_hash", "VARCHAR(64) · SHA-256", True),
+            ("", "has_logged_import", "BOOLEAN = false", True),
+            ("", "created_at", "TIMESTAMP = now()", True),
+        ], **T("brown", "brown", "brown_bg")),
+        "attempts": er_table("attempts", "quiz_ranking_attempts", [
+            ("PK", "id", "UUID", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "client_session_id", "UUID", True),
+            ("", "status", "VARCHAR(16)", True),
+            ("", "started_at", "TIMESTAMP", True),
+            ("", "completed_at", "TIMESTAMP", False),
+            ("", "score_scaled", "INTEGER", False),
+            ("", "max_score_scaled", "INTEGER", False),
+            ("", "duration_ms", "BIGINT", False),
+            ("", "position", "INTEGER", False),
+            ("", "outside_top_five", "BOOLEAN", False),
+        ], notes=["UQ (ranking_version_id, user_id, client_session_id) · STARTED ⇔ completed_at IS NULL"], **T("brown", "brown", "brown_bg")),
+        "entries": er_table("entries", "quiz_ranking_entries", [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "score_scaled", "INTEGER", True),
+            ("", "max_score_scaled", "INTEGER", True),
+            ("", "duration_ms", "BIGINT", True),
+            ("", "completed_at", "TIMESTAMP", True),
+        ], notes=["UQ (ranking_version_id, user_id) · top 5 na wersję"], **T("brown", "brown", "brown_bg")),
+    }
 
-    users = er_table("users", "users", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("", "username", "VARCHAR(255)", True),
-        ("UQ", "email", "VARCHAR(255)", True),
-        ("", "password", "VARCHAR(255) · BCrypt", True),
-        ("", "accent_color", "VARCHAR(16) = 'coral'", True),
-        ("", "created_at", "TIMESTAMP", False),
-    ], notes=["email zapisywany w lower case", "UQ INDEX (lower(username))"], **T("blue", "blue", "blue_bg"))
 
-    refresh = er_table("refresh", "refresh_sessions", [
-        ("PK", "id", "UUID", True),
-        ("FK", "user_id", "BIGINT", True),
-        ("", "family_id", "UUID", True),
-        ("UQ", "token_hash", "VARCHAR(64) · SHA-256", True),
-        ("", "created_at", "TIMESTAMP", True),
-        ("", "last_used_at", "TIMESTAMP", True),
-        ("", "expires_at", "TIMESTAMP", True),
-    ], notes=["IDX (expires_at) · IDX (family_id)", "family_id łączy rotowane klucze"], **T("blue", "blue", "blue_bg"))
-
-    daily = er_table("daily", "user_daily_statistics", [
-        ("PK FK", "user_id", "BIGINT", True),
-        ("PK", "activity_date", "DATE", True),
-        ("", "completed_quizzes", "BIGINT = 0", True),
-        ("", "checked_questions", "BIGINT = 0", True),
-        ("", "effectiveness_sum", "BIGINT = 0", True),
-        ("", "effectiveness_count", "BIGINT = 0", True),
-    ], **T("navy", "navy", "slate_bg"))
-
-    summary = er_table("summary", "user_quiz_summary", [
-        ("PK FK", "user_id", "BIGINT", True),
-        ("PK FK", "quiz_id", "BIGINT", True),
-        ("", "completed_count", "BIGINT = 0", True),
-    ], **T("navy", "navy", "slate_bg"))
-
-    retry = er_table("retry", "user_statistics_retry_keys", [
-        ("PK FK", "user_id", "BIGINT", True),
-        ("PK", "request_id", "UUID", True),
-        ("", "created_at", "TIMESTAMPTZ", True),
-    ], notes=["IDX (created_at) · usuwane po 7 dniach"], **T("navy", "navy", "slate_bg"))
-
-    quizzes = er_table("quizzes", "quizzes", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("", "title", "VARCHAR(255)", True),
-        ("FK", "owner_user_id", "BIGINT", True),
-        ("FK", "ranking_version_id", "UUID", False),
-        ("", "scoring_mode", "DEFAULT | CUSTOM", True),
-        ("", "allow_negative_score", "BOOLEAN = false", True),
-        ("", "points_per_correct", "DOUBLE ≥ 0", True),
-        ("", "incorrect_penalty", "DOUBLE ≥ 0", True),
-        ("", "penalty_mode", "FRACTION | POINTS | PERCENT", True),
-        ("", "random_question_order", "BOOLEAN = false", True),
-        ("", "show_correct_answers", "BOOLEAN = true", True),
-    ], **T("teal", "teal", "teal_bg"))
-
-    questions = er_table("questions", "questions", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("FK", "quiz_id", "BIGINT", True),
-        ("", "content", "TEXT", False),
-        ("", "image_key", "VARCHAR(160)", False),
-    ], notes=["kolejność: JPA @OrderBy id", "image_key → plik w wolumenie mediów"], **T("teal", "teal", "teal_bg"))
-
-    answers = er_table("answers", "answers", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("FK", "question_id", "BIGINT", True),
-        ("", "content", "TEXT", False),
-        ("", "correct", "BOOLEAN", True),
-        ("", "points", "DOUBLE", False),
-    ], notes=["kolejność: JPA @OrderBy id", "points używane w trybie CUSTOM"], **T("teal", "teal", "teal_bg"))
-
-    share = er_table("share", "quiz_share_codes", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("UQ", "code", "VARCHAR(10)", True),
-        ("FK", "ranking_version_id", "UUID", True),
-        ("FK", "created_by_user_id", "BIGINT", True),
-        ("", "created_at", "TIMESTAMP", True),
-        ("", "expires_at", "TIMESTAMP", False),
-    ], **T("amber", "amber", "amber_bg"))
-
-    versions = er_table("versions", "quiz_ranking_versions", [
-        ("PK", "id", "UUID", True),
-        ("", "snapshot_json", "TEXT", True),
-        ("", "content_hash", "VARCHAR(64) · SHA-256", True),
-        ("", "has_logged_import", "BOOLEAN = false", True),
-        ("", "created_at", "TIMESTAMP = now()", True),
-    ], **T("brown", "brown", "brown_bg"))
-
-    attempts = er_table("attempts", "quiz_ranking_attempts", [
-        ("PK", "id", "UUID", True),
-        ("FK", "ranking_version_id", "UUID", True),
-        ("FK", "user_id", "BIGINT", True),
-        ("", "client_session_id", "UUID", True),
-        ("", "started_at", "TIMESTAMP", True),
-        ("", "completed_at", "TIMESTAMP", False),
-        ("", "score_scaled", "INTEGER", False),
-        ("", "max_score_scaled", "INTEGER", False),
-        ("", "duration_ms", "BIGINT", False),
-        ("", "position", "INTEGER", False),
-    ], notes=["UQ (ranking_version_id, user_id, client_session_id) · STARTED ⇔ completed_at IS NULL"], **T("brown", "brown", "brown_bg"))
-
-    entries = er_table("entries", "quiz_ranking_entries", [
-        ("PK", "id", "BIGINT IDENTITY", True),
-        ("FK", "ranking_version_id", "UUID", True),
-        ("FK", "user_id", "BIGINT", True),
-        ("", "score_scaled", "INTEGER", True),
-        ("", "max_score_scaled", "INTEGER", True),
-        ("", "duration_ms", "BIGINT", True),
-        ("", "completed_at", "TIMESTAMP", True),
-    ], notes=["UQ (ranking_version_id, user_id) · top 5 na wersję"], **T("brown", "brown", "brown_bg"))
-
+def _er_legend() -> str:
     key_rows = "".join(
         f'<TR><TD ALIGN="CENTER">{badge}</TD><TD ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="{C["ink"]}">{text}</FONT></TD></TR>'
         for badge, text in (
@@ -842,13 +841,64 @@ def database_schema(*, landscape: bool = False) -> str:
             (f'<FONT POINT-SIZE="8" COLOR="{C["line"]}">NN</FONT>', "NOT NULL"),
         )
     )
-    legend = legend_card("legend", [
+    return legend_card("legend", [
         ("er_one_many", "1 — 0..*  (FK NOT NULL)"),
         ("er_opt_many", "0..1 — 0..*  (FK nullable)"),
         ("cascade", "ON DELETE CASCADE"),
         ("set_null", "ON DELETE SET NULL"),
         ("no_action", "NO ACTION (usuwa JPA / serwis)"),
     ], extra_rows=key_rows)
+
+
+def database_schema(*, landscape: bool = False, part: str = "all") -> str:
+    """part: all | content | ranking. landscape=True: układ TB (slajd 16:9)."""
+    t = _er_tables()
+    legend = _er_legend()
+    subtitle = {
+        "all": "PostgreSQL 16 · courserdb",
+        "content": "konta · treść quizu · statystyki",
+        "ranking": "wersje rankingu · kody · podejścia",
+    }[part]
+    title = {
+        "all": "Courser — schemat bazy danych",
+        "content": "Courser — ERD (konta, treść, statystyki)",
+        "ranking": "Courser — ERD (ranking i udostępnianie)",
+    }[part]
+
+    clusters = []
+    edges = []
+    if part in ("all", "content"):
+        clusters.append(domain_cluster("acct", "KONTO I SESJE", C["blue"], C["blue_bg"], t["users"] + t["refresh"]))
+        clusters.append(domain_cluster("stats", "WYNIKI I STATYSTYKI", C["navy"], C["slate_bg"], t["daily"] + t["summary"] + t["retry"]))
+        clusters.append(domain_cluster("content", "TREŚĆ QUIZU", C["teal"], C["teal_bg"], t["quizzes"] + t["questions"] + t["answers"]))
+        edges.extend([
+            fk_edge("users", "refresh", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("users", "quizzes", "owner_user_id", color=C["blue"], on_delete="NO ACTION"),
+            fk_edge("users", "daily", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("users", "summary", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("users", "retry", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("quizzes", "questions", "quiz_id", color=C["teal"], on_delete="NO ACTION"),
+            fk_edge("questions", "answers", "question_id", color=C["teal"], on_delete="NO ACTION"),
+            fk_edge("quizzes", "summary", "quiz_id", color=C["teal"], on_delete="CASCADE"),
+        ])
+    if part in ("all", "ranking"):
+        if part == "ranking":
+            # Uproszczone kotwice users/quizzes na rysunku rankingu.
+            clusters.append(domain_cluster("anchors", "KOTWICE", C["slate"], C["slate_bg"], t["users"] + t["quizzes"]))
+        clusters.append(domain_cluster(
+            "rank", "RANKING I UDOSTĘPNIANIE", C["brown"], C["brown_bg"],
+            t["versions"] + t["share"] + t["attempts"] + t["entries"],
+        ))
+        edges.extend([
+            fk_edge("users", "share", "created_by_user_id", color=C["blue"], on_delete="NO ACTION"),
+            fk_edge("users", "attempts", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("users", "entries", "user_id", color=C["blue"], on_delete="CASCADE"),
+            fk_edge("versions", "quizzes", "ranking_version_id", color=C["brown"], on_delete="SET NULL", nullable=True),
+            fk_edge("versions", "share", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
+            fk_edge("versions", "attempts", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
+            fk_edge("versions", "entries", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
+        ])
+    clusters.append(legend)
 
     return f'''
 digraph DatabaseSchema {{
@@ -862,34 +912,14 @@ digraph DatabaseSchema {{
         pad="0.5",
         newrank="true",
     )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — schemat bazy danych</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">PostgreSQL 16 · courserdb</FONT>>
+    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">{subtitle}</FONT>>
   ];
   node [fontname="Helvetica", shape=plaintext];
   edge [fontname="Helvetica", penwidth=1.4, arrowsize=0.9, color="{C["line"]}"];
 
-  {domain_cluster("acct", "KONTO I SESJE", C["blue"], C["blue_bg"], users + refresh)}
-  {domain_cluster("stats", "WYNIKI I STATYSTYKI", C["navy"], C["slate_bg"], daily + summary + retry)}
-  {domain_cluster("content", "TREŚĆ QUIZU", C["teal"], C["teal_bg"], quizzes + questions + answers)}
-  {domain_cluster("rank", "RANKING I UDOSTĘPNIANIE", C["brown"], C["brown_bg"], versions + share + attempts + entries)}
-  {legend}
+  {"".join(clusters)}
 
-  {fk_edge("users", "refresh", "user_id", color=C["blue"], on_delete="CASCADE")}
-  {fk_edge("users", "quizzes", "owner_user_id", color=C["blue"], on_delete="NO ACTION")}
-  {fk_edge("users", "share", "created_by_user_id", color=C["blue"], on_delete="NO ACTION")}
-  {fk_edge("users", "attempts", "user_id", color=C["blue"], on_delete="CASCADE")}
-  {fk_edge("users", "entries", "user_id", color=C["blue"], on_delete="CASCADE")}
-  {fk_edge("users", "daily", "user_id", color=C["blue"], on_delete="CASCADE")}
-  {fk_edge("users", "summary", "user_id", color=C["blue"], on_delete="CASCADE")}
-  {fk_edge("users", "retry", "user_id", color=C["blue"], on_delete="CASCADE")}
-
-  {fk_edge("quizzes", "questions", "quiz_id", color=C["teal"], on_delete="NO ACTION")}
-  {fk_edge("questions", "answers", "question_id", color=C["teal"], on_delete="NO ACTION")}
-  {fk_edge("quizzes", "summary", "quiz_id", color=C["teal"], on_delete="CASCADE")}
-
-  {fk_edge("versions", "quizzes", "ranking_version_id", color=C["brown"], on_delete="SET NULL", nullable=True)}
-  {fk_edge("versions", "share", "ranking_version_id", color=C["brown"], on_delete="CASCADE")}
-  {fk_edge("versions", "attempts", "ranking_version_id", color=C["brown"], on_delete="CASCADE")}
-  {fk_edge("versions", "entries", "ranking_version_id", color=C["brown"], on_delete="CASCADE")}
+  {"".join(edges)}
 }}
 '''
 
@@ -1293,12 +1323,12 @@ def assoc(tail: str, head: str, *, role: str = "", tail_mult: str = "", head_mul
     return f'{tail} -> {head} [{", ".join(parts)}, labeldistance=1.8, labelangle=35];'
 
 
-def class_diagram() -> str:
+def class_diagram(*, part: str = "all") -> str:
+    """part: all | quiz | user — podział dla czytelności w PDI."""
     teal = dict(accent=C["teal"], tint=C["teal_bg"])
     brown = dict(accent=C["brown"], tint=C["brown_bg"])
     amber = dict(accent=C["amber"], tint=C["amber_bg"])
     blue = dict(accent=C["blue"], tint=C["blue_bg"])
-    navy = dict(accent=C["navy"], tint=C["slate_bg"])
     enum = dict(kind="enumeration", accent="#D97706", tint="#FFFBEB")
 
     quiz_pkg = domain_cluster("quiz", "«serwis» quiz-service · entity — treść quizu", C["teal"], C["teal_bg"], "".join([
@@ -1422,6 +1452,49 @@ def class_diagram() -> str:
         ("dependency", "zależność «use» / «create»"),
         ("id_ref", "referencja po ID między serwisami"),
     ])
+
+    bodies: list[str] = []
+    edges: list[str] = []
+    if part in ("all", "quiz"):
+        bodies.extend([quiz_pkg, rank_pkg])
+        edges.extend([
+            assoc("Quiz", "Question", role="questions", tail_mult="1", head_mult="0..*", composition=True, color=C["teal"]),
+            assoc("Question", "Answer", role="answers", tail_mult="1", head_mult="0..*", composition=True, color=C["teal"]),
+            assoc("Quiz", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="0..1", color=C["brown"]),
+            assoc("QuizShareCode", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["amber"]),
+            assoc("QuizRankingAttempt", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["brown"]),
+            assoc("QuizRankingEntry", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["brown"]),
+            f'Quiz -> ScoringMode [{dep}];',
+            f'Quiz -> PenaltyMode [{dep}];',
+        ])
+    if part in ("all", "user"):
+        bodies.append(user_pkg)
+        edges.extend([
+            assoc("RefreshSession", "User", role="user", tail_mult="0..*", head_mult="1", color=C["blue"]),
+            f'UserStatisticsService -> DailyStatistics [{dep}, label=<<FONT POINT-SIZE="9">«create»</FONT>>];',
+            'UserStatisticsService -> jdbc_note [style=dashed, arrowhead=none, color="#CA8A04"];',
+        ])
+    if part == "all":
+        edges.extend([
+            f'RankingUser -> User [{dep}, label=<<FONT POINT-SIZE="9">«ta sama tabela»</FONT>>, constraint=false];',
+            f'Quiz -> User [{id_ref}, constraint=false];',
+            f'QuizShareCode -> User [{id_ref}, constraint=false];',
+            f'QuizRankingAttempt -> User [{id_ref}, constraint=false];',
+            f'QuizRankingEntry -> User [{id_ref}, constraint=false];',
+            "Answer -> RefreshSession [style=invis];",
+            "QuizRankingVersion -> RankingUser [style=invis];",
+            "QuizShareCode -> RankingUser [style=invis];",
+            "DailyStatistics -> legend [style=invis];",
+        ])
+    bodies.append(legend)
+
+    titles = {
+        "all": ("Courser — diagram klas", "encje JPA, enumy i model statystyk JDBC"),
+        "quiz": ("Courser — diagram klas (quiz-service)", "treść quizu · ranking · udostępnianie"),
+        "user": ("Courser — diagram klas (user-service)", "konto · sesje odświeżania · statystyki JDBC"),
+    }
+    title, sub = titles[part]
+
     return f'''
 digraph ClassDiagram {{
   graph [
@@ -1432,39 +1505,14 @@ digraph ClassDiagram {{
         splines="spline",
         pad="0.5",
     )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — diagram klas</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">model domeny: encje JPA, enumy i model statystyk JDBC</FONT>>
+    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">{sub}</FONT>>
   ];
   node [fontname="Helvetica", shape=plaintext];
   edge [fontname="Helvetica", fontsize=9, arrowsize=0.9];
 
-  {quiz_pkg}
-  {rank_pkg}
-  {user_pkg}
-  {legend}
+  {"".join(bodies)}
 
-  {assoc("Quiz", "Question", role="questions", tail_mult="1", head_mult="0..*", composition=True, color=C["teal"])}
-  {assoc("Question", "Answer", role="answers", tail_mult="1", head_mult="0..*", composition=True, color=C["teal"])}
-  {assoc("Quiz", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="0..1", color=C["brown"])}
-  {assoc("QuizShareCode", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["amber"])}
-  {assoc("QuizRankingAttempt", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["brown"])}
-  {assoc("QuizRankingEntry", "QuizRankingVersion", role="rankingVersion", tail_mult="0..*", head_mult="1", color=C["brown"])}
-  {assoc("RefreshSession", "User", role="user", tail_mult="0..*", head_mult="1", color=C["blue"])}
-
-  Quiz -> ScoringMode [{dep}];
-  Quiz -> PenaltyMode [{dep}];
-  UserStatisticsService -> DailyStatistics [{dep}, label=<<FONT POINT-SIZE="9">«create»</FONT>>];
-  UserStatisticsService -> jdbc_note [style=dashed, arrowhead=none, color="#CA8A04"];
-  RankingUser -> User [{dep}, label=<<FONT POINT-SIZE="9">«ta sama tabela»</FONT>>, constraint=false];
-
-  Quiz -> User [{id_ref}, constraint=false];
-  QuizShareCode -> User [{id_ref}, constraint=false];
-  QuizRankingAttempt -> User [{id_ref}, constraint=false];
-  QuizRankingEntry -> User [{id_ref}, constraint=false];
-
-  Answer -> RefreshSession [style=invis];
-  QuizRankingVersion -> RankingUser [style=invis];
-  QuizShareCode -> RankingUser [style=invis];
-  DailyStatistics -> legend [style=invis];
+  {"".join(edges)}
 }}
 '''
 
@@ -1855,13 +1903,18 @@ ASPECT = {
 }
 
 # name -> (factory, graphviz engine)
+# 02 / 05 mają warianty podzielone (czytelność w pracy dyplomowej).
 GENERATORS = {
     "01_system_architecture": (system_architecture, "dot"),
     "02_database_schema": (database_schema, "dot"),
+    "02a_database_schema_content": (lambda: database_schema(part="content"), "dot"),
+    "02b_database_schema_ranking": (lambda: database_schema(part="ranking"), "dot"),
     "02_database_schema_16x9": (lambda: database_schema(landscape=True), "dot"),
     "03_quiz_ranking_lifecycle": (lifecycle, "dot"),
     "04_user_usecases": (usecases, "neato"),
     "05_class_diagram": (class_diagram, "dot"),
+    "05a_class_diagram_quiz": (lambda: class_diagram(part="quiz"), "dot"),
+    "05b_class_diagram_user": (lambda: class_diagram(part="user"), "dot"),
     "06_frontend_architecture": (frontend_architecture, "dot"),
 }
 
