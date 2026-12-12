@@ -201,3 +201,6 @@ replay_pid*
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/java,angular,visualstudiocode,intellij
+
+# Local PDI / thesis materials (keep untracked)
+docs/actual_docs/
