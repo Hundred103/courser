@@ -330,6 +330,7 @@ That's why `update()` and `importArchive()` first rebuild the quiz, which turns 
 - Questions and scoring come from the ranking snapshot; the display title for a code import comes from `shared_title` at code creation time (not from later renames of the owner's live quiz row, and not from re-reading title out of an edited snapshot alone).
 - Once someone has redeemed it, the owner's content edits go into a copy (section 7), so the two people always compete on the same questions.
 - Column `quizzes.guest_import_source_title` is only for guest→account migration dedupe when `importTitle` had to add `(n)`.
+- The `quiz_share_codes` row has no `quiz_id` and no `active` flag. A ranking attempt has no `status` column: an unfinished run is `completed_at IS NULL`.
 
 ---
 

@@ -128,6 +128,33 @@ def render(dot_bin: str, source: str, output: Path, *, engine: str = "dot") -> N
     print(f"  ✓ {output}")
 
 
+def render_plantuml(source: str, output: Path) -> None:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        ["plantuml", "-tpng", "-Sdpi=140", "-pipe"],
+        input=source.encode("utf-8"),
+        capture_output=True,
+    )
+    if result.returncode != 0 or not result.stdout.startswith(b"\x89PNG"):
+        print(result.stderr.decode("utf-8", errors="replace"), file=sys.stderr)
+        raise RuntimeError(f"PlantUML nie wyrenderował {output.name}")
+    output.write_bytes(result.stdout)
+    print(f"  ✓ {output}")
+
+
+def pad_square_white(path: Path) -> None:
+    """Dopełnia obraz białym tłem do kwadratu, bez skalowania treści."""
+    from PIL import Image
+
+    img = Image.open(path).convert("RGB")
+    side = max(img.size)
+    if img.size == (side, side):
+        return
+    canvas = Image.new("RGB", (side, side), "white")
+    canvas.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+    canvas.save(path, dpi=(140, 140))
+
+
 def graph_attrs(**extra: str) -> str:
     attrs = {**GRAPH_BASE, **extra}
     return ",\n    ".join(f'{k}="{v}"' for k, v in attrs.items())
@@ -473,11 +500,11 @@ def arch_card(
     badge_html = (
         f'<TD ALIGN="RIGHT" VALIGN="TOP">'
         f'<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" BGCOLOR="{accent}" STYLE="rounded">'
-        f'<TR><TD><FONT COLOR="white" POINT-SIZE="9"><B> {badge} </B></FONT></TD></TR></TABLE></TD>'
+        f'<TR><TD><FONT COLOR="white" POINT-SIZE="13"><B> {badge} </B></FONT></TD></TR></TABLE></TD>'
         if badge else '<TD></TD>'
     )
     body = "".join(
-        f'<TR><TD ALIGN="LEFT" CELLPADDING="1"><FONT POINT-SIZE="10" COLOR="{C["ink"]}">'
+        f'<TR><TD ALIGN="LEFT" CELLPADDING="2"><FONT POINT-SIZE="18" COLOR="{C["ink"]}">'
         f'<FONT COLOR="{accent}">●</FONT>  {line}</FONT></TD></TR>'
         for line in lines
     )
@@ -491,8 +518,8 @@ def arch_card(
                 <TD WIDTH="30" HEIGHT="30" FIXEDSIZE="TRUE"><IMG SRC="{icon}" SCALE="TRUE"/></TD>
                 <TD WIDTH="9"></TD>
                 <TD ALIGN="LEFT" BALIGN="LEFT">
-                  <FONT POINT-SIZE="13" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/>
-                  <FONT POINT-SIZE="9" COLOR="{C["muted"]}">{subtitle}</FONT>
+                  <FONT POINT-SIZE="18" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/>
+                  <FONT POINT-SIZE="13" COLOR="{C["muted"]}">{subtitle}</FONT>
                 </TD>
                 <TD WIDTH="12"></TD>
                 {badge_html}
@@ -513,7 +540,7 @@ def pill(text: str, color: str) -> str:
     return (
         f'<<TABLE BORDER="1" COLOR="{color}" STYLE="rounded" CELLBORDER="0" CELLPADDING="3" '
         f'CELLSPACING="0" BGCOLOR="{C["card"]}"><TR><TD>'
-        f'<FONT POINT-SIZE="9" COLOR="{color}"><B>{html_lines(text)}</B></FONT></TD></TR></TABLE>>'
+        f'<FONT POINT-SIZE="14" COLOR="{color}"><B>{html_lines(text)}</B></FONT></TD></TR></TABLE>>'
     )
 
 
@@ -529,56 +556,56 @@ def system_architecture() -> str:
     def layer(name: str, title: str, body: str) -> str:
         return f'''
   subgraph cluster_{name} {{
-    label=<<FONT POINT-SIZE="11" COLOR="{C["muted"]}"><B>{title}</B></FONT>>;
+    label=<<FONT POINT-SIZE="16" COLOR="{C["muted"]}"><B>{title}</B></FONT>>;
     labeljust="l";
     color="{C["border"]}";
     style="rounded,dashed";
     penwidth=1.2;
-    bgcolor="#FBFCFD";
+    bgcolor="#FFFFFF";
     margin=22;
 {body}
   }}'''
 
-    data = layer("data", "WARSTWA DANYCH", f'''
-    {arch_card("liquibase", ic["migration"], "Liquibase", "liquibase/liquibase:4.33.0",
-               ["changelog SQL + kontekst seed", "uruchamiany raz przed serwisami"],
+    data = layer("data", "DANE", f'''
+    {arch_card("liquibase", ic["migration"], "courser-liquibase", "Liquibase · liquibase/liquibase:4.33.0",
+               ["migracje przed serwisami"],
                accent=C["slate"], tint=C["slate_bg"], badge="jednorazowo")}
-    {arch_card("pgdata", ic["volume_pg"], "Wolumen bazy", "courser-postgres-data",
-               ["/var/lib/postgresql/data"],
-               accent=C["navy"], tint=C["slate_bg"], width=210)}
-    {arch_card("postgres", ic["database"], "PostgreSQL 16", "postgres:16 · courserdb",
-               ["quizy · ranking · użytkownicy", "sesje odświeżania · statystyki"],
+    {arch_card("pgdata", ic["volume_pg"], "courser-postgres-data", "wolumen bazy",
+               ["dane PostgreSQL"],
+               accent=C["navy"], tint=C["slate_bg"], width=230)}
+    {arch_card("postgres", ic["database"], "courser-postgres", "PostgreSQL 16 · courserdb",
+               ["baza courserdb"],
                accent=C["navy"], tint=C["slate_bg"], badge="5433→5432")}
-    {arch_card("mediavol", ic["volume_media"], "Wolumen mediów", "courser-media-data",
-               ["pliki &lt;sha256&gt;.&lt;ext&gt;", "JPEG · PNG · GIF · WebP · BMP"],
+    {arch_card("mediavol", ic["volume_media"], "courser-media-data", "wolumen mediów",
+               ["pliki obrazów"],
                accent=C["violet"], tint=C["violet_bg"], width=230)}
     {{ rank=same; pgdata; postgres; mediavol }}
     pgdata -> postgres -> mediavol [style=invis];''')
 
-    app = layer("app", "WARSTWA APLIKACJI", f'''
-    {arch_card("user", ic["server_user"], "user-service", "Spring Boot · BCrypt",
-               ["rejestracja · logowanie · JWT", "refresh cookie · statystyki"],
+    app = layer("app", "USŁUGI", f'''
+    {arch_card("user", ic["server_user"], "courser-user-service", "user-service · Spring Boot",
+               ["konta i statystyki"],
                accent=C["blue"], tint=C["blue_bg"], badge=":8082")}
-    {arch_card("quiz", ic["server_quiz"], "quiz-service", "Spring Boot · JPA",
-               ["quizy · udostępnianie · ranking", "zapis obrazów (SHA-256)"],
+    {arch_card("quiz", ic["server_quiz"], "courser-quiz", "quiz-service · Spring Boot",
+               ["quizy i ranking"],
                accent=C["teal"], tint=C["teal_bg"], badge=":8081")}
-    {arch_card("media", ic["image"], "media", "nginx:1.27-alpine",
-               ["statyczne /&lt;hash&gt;.&lt;ext&gt;", "Cache-Control: immutable"],
+    {arch_card("media", ic["image"], "courser-media", "nginx:1.27-alpine",
+               ["serwuje obrazy"],
                accent=C["violet"], tint=C["violet_bg"], badge=":80")}
     {{ rank=same; user; quiz; media }}
     user -> quiz -> media [style=invis];''')
 
-    edge = layer("edge", "WARSTWA WEJŚCIA", f'''
-    {arch_card("gateway", ic["shield"], "API Gateway", "Spring Cloud Gateway",
-               ["weryfikacja JWT → X-User-Id", "StripPrefix /api"],
+    edge = layer("edge", "WEJŚCIE", f'''
+    {arch_card("gateway", ic["shield"], "courser-gateway", "Spring Cloud Gateway",
+               ["JWT i trasy /api"],
                accent=C["amber"], tint=C["amber_bg"], badge="8080")}
-    {arch_card("frontend", ic["window"], "frontend", "nginx + Angular SPA",
-               ["/api/** → gateway:8080", "/media/** → media:80", "client_max_body_size 30m"],
+    {arch_card("frontend", ic["window"], "courser-frontend", "nginx + Angular SPA",
+               ["/api i /media"],
                accent=C["red"], tint=C["red_bg"], badge="4200→80")}''')
 
-    client = layer("client", "KLIENT", f'''
-    {arch_card("browser", ic["globe"], "Przeglądarka", "Angular SPA",
-               ["access JWT + refresh cookie (HttpOnly)", "quizy gościa w localStorage"],
+    client = layer("client", "PRZEGLĄDARKA", f'''
+    {arch_card("browser", ic["globe"], "Przeglądarka", "poza Compose · Angular SPA",
+               ["JWT i quizy gościa"],
                accent=C["ink"], tint=C["slate_bg"])}''')
 
     e = lambda text, color: f'label={pill(text, color)}, color="{color}"'
@@ -587,22 +614,22 @@ def system_architecture() -> str:
 digraph SystemArchitecture {{
   graph [
     {graph_attrs(
-ranksep="0.75",
+        ranksep="0.75",
         nodesep="0.6",
         splines="spline",
         pad="0.5",
         newrank="true",
+        bgcolor="#FFFFFF",
     )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — architektura systemu</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">docker compose · dane spływają z góry na dół</FONT>>
+    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — architektura systemu</B></FONT>>
   ];
   node [fontname="Helvetica"];
-  edge [fontname="Helvetica", fontsize=9, color="{C["line"]}", penwidth=2, arrowsize=0.8];
+  edge [fontname="Helvetica", fontsize=13, color="{C["line"]}", penwidth=2, arrowsize=0.8];
 {data}
 {app}
 {edge}
 {client}
 
-  // Kolejność warstw (z góry na dół)
   {{ rank=min; liquibase }}
   {{ rank=max; browser }}
 
@@ -614,8 +641,8 @@ ranksep="0.75",
   mediavol -> media [{e("odczyt plików", C["violet"])}];
   quiz -> mediavol [style=dashed, constraint=false, {e("zapis uploadu", C["violet"])}];
 
-  user -> gateway [{e("/users/**", C["amber"])}];
-  quiz -> gateway [{e("/quizzes/**", C["amber"])}];
+  user -> gateway [{e("/api/users/**", C["amber"])}];
+  quiz -> gateway [{e("/api/quizzes/**", C["amber"])}];
 
   gateway -> frontend [{e("/api/**", C["red"])}];
   media -> frontend [{e("/media/**", C["red"])}];
@@ -628,24 +655,6 @@ ranksep="0.75",
 # 2. Schemat bazy (notacja „kurzej stopki”)
 # ---------------------------------------------------------------------------
 
-_KEY_STYLE = {
-    "PK": ("#92400E", "#FEF3C7"),
-    "FK": ("#1E40AF", "#DBEAFE"),
-    "UQ": ("#115E59", "#CCFBF1"),
-}
-
-
-def _key_badges(keys: str) -> str:
-    if not keys:
-        return ""
-    cells = "".join(
-        f'<TD BGCOLOR="{_KEY_STYLE[k][1]}" STYLE="rounded" CELLPADDING="2">'
-        f'<FONT POINT-SIZE="7" COLOR="{_KEY_STYLE[k][0]}"><B>{k}</B></FONT></TD>'
-        for k in keys.split()
-    )
-    return f'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2" CELLPADDING="0"><TR>{cells}</TR></TABLE>'
-
-
 def er_table(
     name: str,
     title: str,
@@ -656,58 +665,36 @@ def er_table(
     icon: str,
     notes: list[str] | None = None,
 ) -> str:
-    """Tabela ER: (klucze, kolumna, typ, NOT NULL). Porty: <kolumna>_w (wejście FK), <kolumna>_e (wyjście PK)."""
+    """Tabela ER: wszystkie kolumny. Porty: <kolumna>_w (wejście FK), <kolumna>_e (wyjście PK)."""
+    del accent, tint, icon, notes
     rows = []
-    for i, (keys, col, typ, not_null) in enumerate(cols):
-        # Paski liczone od dołu: ostatni wiersz nie ma własnego tła, więc nie zamalowuje dolnych rogów.
-        bg = ' BGCOLOR="#F9FAFB"' if (len(cols) - 1 - i) % 2 else ""
+    for keys, col, typ, _not_null in cols:
         weight = ("<B>", "</B>") if "PK" in keys else ("", "")
-        nn = f'<FONT POINT-SIZE="7" COLOR="{C["line"]}">NN</FONT>' if not_null else ""
         rows.append(
             f'<TR>'
-            f'<TD PORT="{col}_w"{bg} ALIGN="LEFT" WIDTH="44">{_key_badges(keys)}</TD>'
-            f'<TD{bg} ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="{C["ink"]}">{weight[0]}{col}{weight[1]}</FONT></TD>'
-            f'<TD{bg} ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="{C["muted"]}">{typ}</FONT></TD>'
-            f'<TD PORT="{col}_e"{bg} ALIGN="RIGHT">{nn}</TD>'
+            f'<TD PORT="{col}_w" ALIGN="LEFT">&nbsp;</TD>'
+            f'<TD PORT="{col}_e" ALIGN="LEFT">'
+            f'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR>'
+            f'<TD ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="{C["ink"]}">{weight[0]}{col}{weight[1]}</FONT></TD>'
+            f'<TD ALIGN="LEFT" WIDTH="12"></TD>'
+            f'<TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="{C["muted"]}">{typ}</FONT></TD>'
+            f'</TR></TABLE>'
+            f'</TD>'
             f'</TR>'
         )
-    footer = ""
-    if notes:
-        lines = "".join(
-            f'<TR><TD ALIGN="LEFT"><FONT POINT-SIZE="8" COLOR="{C["muted"]}"><I>{n}</I></FONT></TD></TR>'
-            for n in notes
-        )
-        footer = (
-            f'<TR><TD COLSPAN="4" HEIGHT="1" BGCOLOR="{C["border"]}" CELLPADDING="0"></TD></TR>'
-            f'<TR><TD COLSPAN="4" ALIGN="LEFT" CELLPADDING="5">'
-            f'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1">{lines}</TABLE></TD></TR>'
-        )
     return f'''{name} [label=<
-<TABLE BORDER="1" STYLE="rounded" COLOR="{accent}" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" {card_bg(name, tint)}>
-  <TR><TD COLSPAN="4" CELLPADDING="7" ALIGN="LEFT">
-    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0"><TR>
-      <TD WIDTH="20" HEIGHT="20" FIXEDSIZE="TRUE"><IMG SRC="{icon}" SCALE="TRUE"/></TD>
-      <TD WIDTH="7"></TD>
-      <TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="{C["ink"]}"><B>{title}</B></FONT></TD>
-    </TR></TABLE>
-  </TD></TR>
-  <TR><TD COLSPAN="4" HEIGHT="2" BGCOLOR="{accent}" CELLPADDING="0"></TD></TR>
+<TABLE BORDER="1" STYLE="rounded" COLOR="{C["ink"]}" CELLBORDER="0" CELLSPACING="2" CELLPADDING="3" BGCOLOR="#FFFFFF">
+  <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="{C["ink"]}"><B>{title}</B></FONT></TD></TR>
   {"".join(rows)}
-  {footer}
 </TABLE>>];'''
 
 
-_ON_DELETE_STYLE = {"CASCADE": "solid", "SET NULL": "dashed", "NO ACTION": "dotted"}
-# concentrate=true scala tylko krawędzie o tym samym porcie — osobny port na styl
-# zapobiega wspólnym odcinkom linii ciągłej i kropkowanej.
-_ON_DELETE_PORT = {"CASCADE": "e", "SET NULL": "ne", "NO ACTION": "se"}
-
-
 def fk_edge(parent: str, child: str, col: str, *, color: str, on_delete: str, nullable: bool = False) -> str:
+    del color, on_delete
     return (
-        f'{parent}:id_e:{_ON_DELETE_PORT[on_delete]} -> {child}:{col}_w:w [dir=both, '
+        f'{parent}:id_e:e -> {child}:{col}_w:w [dir=both, '
         f'arrowtail={"teeodot" if nullable else "teetee"}, arrowhead=crowodot, '
-        f'style={_ON_DELETE_STYLE[on_delete]}, color="{color}"];'
+        f'style=solid, color="{C["ink"]}"];'
     )
 
 
@@ -720,7 +707,7 @@ def domain_cluster(name: str, title: str, color: str, tint: str, body: str) -> s
 
 
 def _er_tables() -> dict[str, str]:
-    """Wspólne definicje tabel ER (stan po Liquibase 017/018/020)."""
+    """Wspólne definicje tabel ER (stan po Liquibase 021, zgodny z courserdb)."""
     ic = make_icons()
     T = lambda key, color, tint: dict(accent=C[color], tint=C[tint], icon=ic[f"table_{key}"])  # noqa: E731
     return {
@@ -731,7 +718,6 @@ def _er_tables() -> dict[str, str]:
             ("", "password", "VARCHAR(255) · BCrypt", True),
             ("", "accent_color", "VARCHAR(16) = 'coral'", True),
             ("", "created_at", "TIMESTAMP", False),
-            ("", "last_login", "TIMESTAMP", False),
         ], notes=["email zapisywany w lower case", "UQ INDEX (lower(username))", "bez kolumny role"], **T("blue", "blue", "blue_bg")),
         "refresh": er_table("refresh", "refresh_sessions", [
             ("PK", "id", "UUID", True),
@@ -754,8 +740,6 @@ def _er_tables() -> dict[str, str]:
             ("PK FK", "user_id", "BIGINT", True),
             ("PK FK", "quiz_id", "BIGINT", True),
             ("", "completed_count", "BIGINT = 0", True),
-            ("", "best_score", "INTEGER", False),
-            ("", "best_max_score", "INTEGER", False),
         ], **T("navy", "navy", "slate_bg")),
         "retry": er_table("retry", "user_statistics_retry_keys", [
             ("PK FK", "user_id", "BIGINT", True),
@@ -795,8 +779,6 @@ def _er_tables() -> dict[str, str]:
             ("", "shared_title", "VARCHAR(255)", True),
             ("FK", "ranking_version_id", "UUID", True),
             ("FK", "created_by_user_id", "BIGINT", True),
-            ("FK", "quiz_id", "BIGINT", False),
-            ("", "active", "BOOLEAN = true", True),
             ("", "created_at", "TIMESTAMP", True),
             ("", "expires_at", "TIMESTAMP", False),
         ], notes=["shared_title: tytuł zamrożony przy tworzeniu kodu"], **T("amber", "amber", "amber_bg")),
@@ -812,15 +794,13 @@ def _er_tables() -> dict[str, str]:
             ("FK", "ranking_version_id", "UUID", True),
             ("FK", "user_id", "BIGINT", True),
             ("", "client_session_id", "UUID", True),
-            ("", "status", "VARCHAR(16)", True),
             ("", "started_at", "TIMESTAMP", True),
             ("", "completed_at", "TIMESTAMP", False),
             ("", "score_scaled", "INTEGER", False),
             ("", "max_score_scaled", "INTEGER", False),
             ("", "duration_ms", "BIGINT", False),
             ("", "position", "INTEGER", False),
-            ("", "outside_top_five", "BOOLEAN", False),
-        ], notes=["UQ (ranking_version_id, user_id, client_session_id) · STARTED ⇔ completed_at IS NULL"], **T("brown", "brown", "brown_bg")),
+        ], notes=["UQ (ranking_version_id, user_id, client_session_id) · ukończenie: completed_at IS NOT NULL"], **T("brown", "brown", "brown_bg")),
         "entries": er_table("entries", "quiz_ranking_entries", [
             ("PK", "id", "BIGINT IDENTITY", True),
             ("FK", "ranking_version_id", "UUID", True),
@@ -833,97 +813,217 @@ def _er_tables() -> dict[str, str]:
     }
 
 
-def _er_legend() -> str:
-    key_rows = "".join(
-        f'<TR><TD ALIGN="CENTER">{badge}</TD><TD ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="{C["ink"]}">{text}</FONT></TD></TR>'
-        for badge, text in (
-            (_key_badges("PK"), "klucz główny"),
-            (_key_badges("FK"), "klucz obcy"),
-            (_key_badges("UQ"), "wartość unikalna"),
-            (f'<FONT POINT-SIZE="8" COLOR="{C["line"]}">NN</FONT>', "NOT NULL"),
-        )
-    )
-    return legend_card("legend", [
-        ("er_one_many", "1 — 0..*  (FK NOT NULL)"),
-        ("er_opt_many", "0..1 — 0..*  (FK nullable)"),
-        ("cascade", "ON DELETE CASCADE"),
-        ("set_null", "ON DELETE SET NULL"),
-        ("no_action", "NO ACTION (usuwa JPA / serwis)"),
-    ], extra_rows=key_rows)
+def _same_rank(nodes: list[str]) -> str:
+    joined = "; ".join(nodes)
+    chain = " -> ".join(nodes)
+    return f"{{ rank=same; {joined}; }}\n  {chain} [style=invis];"
 
 
 def database_schema(*, landscape: bool = False, part: str = "all") -> str:
-    """part: all | content | ranking. landscape=True: układ TB (slajd 16:9)."""
-    t = _er_tables()
-    legend = _er_legend()
-    subtitle = {
-        "all": "PostgreSQL 16 · courserdb",
-        "content": "konta · treść quizu · statystyki",
-        "ranking": "wersje rankingu · kody · podejścia",
-    }[part]
-    title = {
-        "all": "Courser — schemat bazy danych",
-        "content": "Courser — ERD (konta, treść, statystyki)",
-        "ranking": "Courser — ERD (ranking i udostępnianie)",
-    }[part]
+    """ERD w PlantUML. Układ liczy silnik PlantUML, nie ręczne rzędy."""
+    del landscape
+    tables: dict[str, list[tuple[str, str, str, bool]]] = {
+        "users": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("", "username", "VARCHAR(255)", True),
+            ("UQ", "email", "VARCHAR(255)", True),
+            ("", "password", "VARCHAR(255), BCrypt", True),
+            ("", "accent_color", "VARCHAR(16) = coral", True),
+            ("", "created_at", "TIMESTAMP", False),
+        ],
+        "refresh_sessions": [
+            ("PK", "id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "family_id", "UUID", True),
+            ("UQ", "token_hash", "VARCHAR(64), SHA-256", True),
+            ("", "created_at", "TIMESTAMP", True),
+            ("", "last_used_at", "TIMESTAMP", True),
+            ("", "expires_at", "TIMESTAMP", True),
+        ],
+        "user_daily_statistics": [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK", "activity_date", "DATE", True),
+            ("", "completed_quizzes", "BIGINT = 0", True),
+            ("", "checked_questions", "BIGINT = 0", True),
+            ("", "effectiveness_sum", "BIGINT = 0", True),
+            ("", "effectiveness_count", "BIGINT = 0", True),
+        ],
+        "user_statistics_retry_keys": [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK", "request_id", "UUID", True),
+            ("", "created_at", "TIMESTAMPTZ", True),
+        ],
+        "quizzes": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("", "title", "VARCHAR(255)", True),
+            ("", "guest_import_source_title", "VARCHAR(255)", False),
+            ("FK", "owner_user_id", "BIGINT", True),
+            ("FK", "ranking_version_id", "UUID", False),
+            ("", "scoring_mode", "DEFAULT / CUSTOM", True),
+            ("", "allow_negative_score", "BOOLEAN = false", True),
+            ("", "points_per_correct", "DOUBLE >= 0", True),
+            ("", "incorrect_penalty", "DOUBLE >= 0", True),
+            ("", "penalty_mode", "FRACTION / POINTS / PERCENT", True),
+            ("", "random_question_order", "BOOLEAN = false", True),
+            ("", "show_correct_answers", "BOOLEAN = true", True),
+        ],
+        "questions": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "quiz_id", "BIGINT", True),
+            ("", "content", "TEXT", False),
+            ("", "image_key", "VARCHAR(160)", False),
+        ],
+        "answers": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "question_id", "BIGINT", True),
+            ("", "content", "TEXT", False),
+            ("", "correct", "BOOLEAN", True),
+            ("", "points", "DOUBLE", False),
+        ],
+        "user_quiz_summary": [
+            ("PK FK", "user_id", "BIGINT", True),
+            ("PK FK", "quiz_id", "BIGINT", True),
+            ("", "completed_count", "BIGINT = 0", True),
+        ],
+        "quiz_ranking_versions": [
+            ("PK", "id", "UUID", True),
+            ("", "snapshot_json", "TEXT", True),
+            ("", "content_hash", "VARCHAR(64), SHA-256", True),
+            ("", "has_logged_import", "BOOLEAN = false", True),
+            ("", "created_at", "TIMESTAMP = now()", True),
+        ],
+        "quiz_share_codes": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("UQ", "code", "VARCHAR(10)", True),
+            ("", "shared_title", "VARCHAR(255)", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "created_by_user_id", "BIGINT", True),
+            ("", "created_at", "TIMESTAMP", True),
+            ("", "expires_at", "TIMESTAMP", False),
+        ],
+        "quiz_ranking_attempts": [
+            ("PK", "id", "UUID", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "client_session_id", "UUID", True),
+            ("", "started_at", "TIMESTAMP", True),
+            ("", "completed_at", "TIMESTAMP", False),
+            ("", "score_scaled", "INTEGER", False),
+            ("", "max_score_scaled", "INTEGER", False),
+            ("", "duration_ms", "BIGINT", False),
+            ("", "position", "INTEGER", False),
+        ],
+        "quiz_ranking_entries": [
+            ("PK", "id", "BIGINT IDENTITY", True),
+            ("FK", "ranking_version_id", "UUID", True),
+            ("FK", "user_id", "BIGINT", True),
+            ("", "score_scaled", "INTEGER", True),
+            ("", "max_score_scaled", "INTEGER", True),
+            ("", "duration_ms", "BIGINT", True),
+            ("", "completed_at", "TIMESTAMP", True),
+        ],
+    }
+    relations = [
+        ("users", "refresh_sessions", "||--o{"),
+        ("users", "user_daily_statistics", "||--o{"),
+        ("users", "user_statistics_retry_keys", "||--o{"),
+        ("users", "quizzes", "||--o{"),
+        ("users", "user_quiz_summary", "||--o{"),
+        ("quizzes", "questions", "||--o{"),
+        ("questions", "answers", "||--o{"),
+        ("quizzes", "user_quiz_summary", "||--o{"),
+        ("users", "quiz_share_codes", "||--o{"),
+        ("users", "quiz_ranking_attempts", "||--o{"),
+        ("users", "quiz_ranking_entries", "||--o{"),
+        ("quiz_ranking_versions", "quizzes", "|o--o{"),
+        ("quiz_ranking_versions", "quiz_share_codes", "||--o{"),
+        ("quiz_ranking_versions", "quiz_ranking_attempts", "||--o{"),
+        ("quiz_ranking_versions", "quiz_ranking_entries", "||--o{"),
+    ]
+    groups = {
+        "content": [
+            ["users"],
+            ["refresh_sessions", "user_daily_statistics", "user_statistics_retry_keys"],
+            ["answers", "questions", "quizzes"],
+            ["user_quiz_summary"],
+        ],
+        "ranking": [
+            ["users"],
+            ["quiz_ranking_versions"],
+            ["quizzes"],
+            ["quiz_share_codes"],
+            ["quiz_ranking_attempts"],
+            ["quiz_ranking_entries"],
+        ],
+        "all": [
+            ["refresh_sessions", "user_daily_statistics", "user_statistics_retry_keys", "users"],
+            ["quizzes", "questions", "answers", "user_quiz_summary"],
+            ["quiz_ranking_versions", "quiz_share_codes", "quiz_ranking_attempts", "quiz_ranking_entries"],
+        ],
+    }
+    spacing = {"content": ("12", "18"), "ranking": ("40", "60"), "all": ("48", "48")}
+    rows = groups[part]
+    present = {name for row in rows for name in row}
 
-    clusters = []
-    edges = []
-    if part in ("all", "content"):
-        clusters.append(domain_cluster("acct", "KONTO I SESJE", C["blue"], C["blue_bg"], t["users"] + t["refresh"]))
-        clusters.append(domain_cluster("stats", "WYNIKI I STATYSTYKI", C["navy"], C["slate_bg"], t["daily"] + t["summary"] + t["retry"]))
-        clusters.append(domain_cluster("content", "TREŚĆ QUIZU", C["teal"], C["teal_bg"], t["quizzes"] + t["questions"] + t["answers"]))
-        edges.extend([
-            fk_edge("users", "refresh", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("users", "quizzes", "owner_user_id", color=C["blue"], on_delete="NO ACTION"),
-            fk_edge("users", "daily", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("users", "summary", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("users", "retry", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("quizzes", "questions", "quiz_id", color=C["teal"], on_delete="NO ACTION"),
-            fk_edge("questions", "answers", "question_id", color=C["teal"], on_delete="NO ACTION"),
-            fk_edge("quizzes", "summary", "quiz_id", color=C["teal"], on_delete="CASCADE"),
-        ])
-    if part in ("all", "ranking"):
-        if part == "ranking":
-            # Uproszczone kotwice users/quizzes na rysunku rankingu.
-            clusters.append(domain_cluster("anchors", "KOTWICE", C["slate"], C["slate_bg"], t["users"] + t["quizzes"]))
-        clusters.append(domain_cluster(
-            "rank", "RANKING I UDOSTĘPNIANIE", C["brown"], C["brown_bg"],
-            t["versions"] + t["share"] + t["attempts"] + t["entries"],
-        ))
-        edges.extend([
-            fk_edge("users", "share", "created_by_user_id", color=C["blue"], on_delete="NO ACTION"),
-            fk_edge("users", "attempts", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("users", "entries", "user_id", color=C["blue"], on_delete="CASCADE"),
-            fk_edge("versions", "quizzes", "ranking_version_id", color=C["brown"], on_delete="SET NULL", nullable=True),
-            fk_edge("versions", "share", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
-            fk_edge("versions", "attempts", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
-            fk_edge("versions", "entries", "ranking_version_id", color=C["brown"], on_delete="CASCADE"),
-        ])
-    clusters.append(legend)
+    def entity_block(name: str) -> str:
+        lines = [f'entity "{name}" as {name} {{']
+        for keys, col, typ, _not_null in tables[name]:
+            tags = []
+            if "PK" in keys:
+                tags.append("<<PK>>")
+            if "FK" in keys:
+                tags.append("<<FK>>")
+            if "UQ" in keys:
+                tags.append("<<UQ>>")
+            suffix = (" " + " ".join(tags)) if tags else ""
+            lines.append(("PK" in keys, f"  {{field}} {col} : {typ}{suffix}"))
+        pk_lines = [text for is_key, text in lines[1:] if is_key]
+        other_lines = [text for is_key, text in lines[1:] if not is_key]
+        lines = lines[:1]
+        lines.extend(pk_lines)
+        if pk_lines and other_lines:
+            lines.append("  --")
+        lines.extend(other_lines)
+        lines.append("}")
+        return "\n".join(lines)
 
-    return f'''
-digraph DatabaseSchema {{
-  graph [
-    {graph_attrs(
-        rankdir="TB" if landscape else "LR",
-        concentrate="true",
-        ranksep="0.9" if landscape else "1.1",
-        nodesep="0.35",
-        splines="spline",
-        pad="0.5",
-        newrank="true",
-    )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">{subtitle}</FONT>>
-  ];
-  node [fontname="Helvetica", shape=plaintext];
-  edge [fontname="Helvetica", penwidth=1.4, arrowsize=0.9, color="{C["line"]}"];
-
-  {"".join(clusters)}
-
-  {"".join(edges)}
-}}
-'''
+    body = []
+    for row in rows:
+        blocks = [entity_block(name) for name in row]
+        if part == "all" or len(blocks) == 1:
+            body.extend(blocks)
+        else:
+            body.append("together {\n" + "\n".join(blocks) + "\n}")
+    for left, right, kind in relations:
+        if left in present and right in present:
+            spacer = " : \"                    \"" if part == "content" and left == "questions" and right == "answers" else ""
+            body.append(f"{left} {kind} {right}{spacer}")
+    if part == "content":
+        body.append("refresh_sessions -[hidden]down- questions")
+        body.append("questions -[hidden]right---- answers")
+        body.append("user_quiz_summary -[hidden]left- quizzes")
+    if part == "all":
+        for row in rows:
+            for left, right in zip(row, row[1:]):
+                body.append(f"{left} -[hidden]right- {right}")
+        for col in range(max(len(row) for row in rows)):
+            column = [row[col] for row in rows if col < len(row)]
+            for left, right in zip(column, column[1:]):
+                body.append(f"{left} -[hidden]down- {right}")
+    header = [
+        "@startuml",
+        "skinparam backgroundColor white",
+        "skinparam shadowing false",
+        "skinparam monochrome true",
+        "skinparam roundCorner 8",
+        "skinparam nodesep " + spacing.get(part, ("24", "36"))[0],
+        "skinparam ranksep " + spacing.get(part, ("24", "36"))[1],
+        "hide circle",
+        "top to bottom direction",
+    ]
+    if part == "all":
+        header.append("skinparam linetype ortho")
+    return "\n".join([*header, *body, "@enduml", ""])
 
 
 # ---------------------------------------------------------------------------
@@ -1491,11 +1591,11 @@ def class_diagram(*, part: str = "all") -> str:
     bodies.append(legend)
 
     titles = {
-        "all": ("Courser — diagram klas", "encje JPA, enumy i model statystyk JDBC"),
-        "quiz": ("Courser — diagram klas (quiz-service)", "treść quizu · ranking · udostępnianie"),
-        "user": ("Courser — diagram klas (user-service)", "konto · sesje odświeżania · statystyki JDBC"),
+        "all": "Courser — diagram klas",
+        "quiz": "Courser — diagram klas (quiz-service)",
+        "user": "Courser — diagram klas (user-service)",
     }
-    title, sub = titles[part]
+    title = titles[part]
 
     return f'''
 digraph ClassDiagram {{
@@ -1507,7 +1607,7 @@ digraph ClassDiagram {{
         splines="spline",
         pad="0.5",
     )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">{sub}</FONT>>
+    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>{title}</B></FONT>>
   ];
   node [fontname="Helvetica", shape=plaintext];
   edge [fontname="Helvetica", fontsize=9, arrowsize=0.9];
@@ -1634,7 +1734,7 @@ def _fe_chips(keys: list[str], per_row: int = 3) -> str:
         label, fg, bg = _FE_CHIPS[key]
         cells.append(
             f'<TD><TABLE BORDER="1" COLOR="{C[fg]}" STYLE="rounded" CELLBORDER="0" CELLSPACING="0" '
-            f'CELLPADDING="2" BGCOLOR="{C[bg]}"><TR><TD><FONT POINT-SIZE="8" COLOR="{C[fg]}"><B> {label} </B></FONT>'
+            f'CELLPADDING="3" BGCOLOR="{C[bg]}"><TR><TD><FONT POINT-SIZE="12" COLOR="{C[fg]}"><B> {label} </B></FONT>'
             f'</TD></TR></TABLE></TD>'
         )
     rows = "".join(
@@ -1662,12 +1762,12 @@ def fe_card(
     """Karta frontendu: ikona, nazwa, trasa / selektor (mono), opis, chipy zależności."""
     badge_html = (
         f'<TD ALIGN="RIGHT" VALIGN="TOP"><TABLE BORDER="0" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" '
-        f'BGCOLOR="{accent}" STYLE="rounded"><TR><TD><FONT COLOR="white" POINT-SIZE="8"><B> {badge} </B></FONT>'
+        f'BGCOLOR="{accent}" STYLE="rounded"><TR><TD><FONT COLOR="white" POINT-SIZE="11"><B> {badge} </B></FONT>'
         f'</TD></TR></TABLE></TD>'
         if badge else "<TD></TD>"
     )
     body = "".join(
-        f'<TR><TD ALIGN="LEFT" CELLPADDING="1"><FONT POINT-SIZE="9" COLOR="{C["ink"]}">'
+        f'<TR><TD ALIGN="LEFT" CELLPADDING="2"><FONT POINT-SIZE="18" COLOR="{C["ink"]}">'
         f'<FONT COLOR="{accent}">●</FONT>  {line}</FONT></TD></TR>'
         for line in lines
     )
@@ -1686,8 +1786,8 @@ def fe_card(
       <TD WIDTH="24" HEIGHT="24" FIXEDSIZE="TRUE"><IMG SRC="{icon}" SCALE="TRUE"/></TD>
       <TD WIDTH="7"></TD>
       <TD ALIGN="LEFT" BALIGN="LEFT">
-        <FONT POINT-SIZE="12" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/>
-        <FONT POINT-SIZE="8" FACE="Menlo" COLOR="{C["muted"]}">{subtitle}</FONT>
+        <FONT POINT-SIZE="16" COLOR="{C["ink"]}"><B>{title}</B></FONT><BR/>
+        <FONT POINT-SIZE="12" FACE="Menlo" COLOR="{C["muted"]}">{subtitle}</FONT>
       </TD>
       <TD WIDTH="8"></TD>
       {badge_html}
@@ -1704,120 +1804,98 @@ def frontend_architecture() -> str:
     page = dict(accent=C["red"], tint=C["red_bg"])
     lay = dict(accent=C["slate"], tint=C["slate_bg"])
 
-    def layer(name: str, title: str, color: str, tint: str, body: str) -> str:
+    def layer(name: str, title: str, color: str, body: str) -> str:
         return f'''subgraph cluster_{name} {{
-    label=<<FONT POINT-SIZE="11" COLOR="{color}"><B>{title}</B></FONT>>;
-    labeljust=l; style="rounded,dashed"; color="{color}"; bgcolor="{tint}"; penwidth=1.2; margin=16;
+    label=<<FONT POINT-SIZE="16" COLOR="{color}"><B>{title}</B></FONT>>;
+    labeljust=l; style="rounded,dashed"; color="{color}"; bgcolor="#FFFFFF"; penwidth=1.2; margin=16;
     {body}
   }}'''
 
-    boot = layer("boot", "1 · START APLIKACJI", C["navy"], "#F8FAFC", "".join([
+    boot = layer("boot", "1 · START APLIKACJI", C["navy"], "".join([
         fe_card("main", ic["fe_boot"], "main.ts", "bootstrapApplication()", [
-            "provideRouter(APP_ROUTES)",
-            "provideHttpClient(withInterceptors([authInterceptor]))",
+            "trasy i interceptor",
         ], accent=C["navy"], tint=C["slate_bg"], width=290),
         fe_card("root", ic["fe_layout"], "AppComponent", "&lt;app-root&gt;", [
-            "&lt;router-outlet&gt; — korzeń drzewa tras",
+            "korzeń tras",
         ], ["theme"], **lay),
     ]))
 
-    layouts = layer("layouts", "2 · UKŁADY I NAWIGACJA (layout/)", C["slate"], "#F8FAFC", "".join([
+    layouts = layer("layouts", "2 · UKŁADY I NAWIGACJA (layout/)", C["slate"], "".join([
         fe_card("mainlayout", ic["fe_layout"], "MainLayoutComponent", "&lt;app-main-layout&gt;", [
-            "navbar + sidebar + &lt;router-outlet&gt;",
+            "pasek, panel, outlet",
         ], **lay),
         fe_card("navbar", ic["fe_layout"], "NavbarComponent", "&lt;app-navbar&gt;", [
-            "logowanie / wylogowanie",
-            "ustawienia: nazwa, kolor akcentu",
+            "konto i kolor akcentu",
         ], ["auth"], **lay),
         fe_card("sidebar", ic["fe_layout"], "SidebarComponent", "&lt;app-sidebar&gt;", [
-            "lista quizów (konto + gość)",
-            "kod udostępniania, eksport ZIP",
-            "kopia (fork), usuwanie, pozycja w rankingu",
+            "lista, kod, ZIP, kopia",
         ], ["auth", "api", "score", "guest", "zip"], width=250, **lay),
         fe_card("authlayout", ic["fe_layout"], "AuthLayoutComponent", "&lt;app-auth-layout&gt;", [
-            "&lt;router-outlet&gt; bez paska bocznego",
+            "sam outlet",
         ], **lay),
     ]))
 
-    pages = layer("pages", "3 · STRONY (features/) — trasy APP_ROUTES", C["red"], "#FFFBFB", "".join([
+    pages = layer("pages", "3 · STRONY (features/) — trasy APP_ROUTES", C["red"], "".join([
         fe_card("home", ic["fe_page"], "HomePage", "/", [
-            "powitanie, wykres aktywności dziennej",
+            "pulpit aktywności",
         ], ["auth", "score"], **page),
         fe_card("import", ic["fe_page"], "QuizImportPage", "/quizzes/import", [
-            "import ZIP i kodem (podgląd)",
-            "pobranie szablonu ZIP",
+            "ZIP, kod, szablon",
         ], ["api", "zip"], **page),
         fe_card("create", ic["fe_page"], "QuizCreatePage", "/quizzes/new · /:id/edit", [
-            "edytor pytań, odpowiedzi, punktacji",
-            "obrazy pytań, kopia przy rankingu",
+            "edytor zestawu",
         ], ["auth", "api", "img", "scoring"], badge="canDeactivate", width=250, **page),
         fe_card("play", ic["fe_page"], "QuizPlayPage", "/quizzes/:id/play", [
-            "rozwiązywanie, tryb oceniany (ranking)",
-            "wznawianie przerwanej rozgrywki",
+            "podejście i wznowienie",
         ], ["auth", "api", "score", "img", "scoring", "session"], badge="canDeactivate", width=250, **page),
         fe_card("details", ic["fe_page"], "QuizDetailsPage", "/quizzes/:id/details", [
-            "podgląd pytań, ranking top 5",
+            "pytania i top 5",
         ], ["api", "img"], **page),
-        fe_card("login", ic["fe_page"], "LoginPage", "/login", ["formularz logowania"], ["auth"], width=170, **page),
-        fe_card("register", ic["fe_page"], "RegisterPage", "/register", ["formularz rejestracji"], ["auth"], width=170, **page),
+        fe_card("login", ic["fe_page"], "LoginPage", "/login", ["formularz"], ["auth"], width=170, **page),
+        fe_card("register", ic["fe_page"], "RegisterPage", "/register", ["formularz"], ["auth"], width=170, **page),
     ]))
 
-    services = layer("services", "4 · SERWISY (core/services) — singletony providedIn: 'root', stan w sygnałach", C["teal"], "#F7FDFB", "".join([
+    services = layer("services", "4 · SERWISY (core/services) — singletony providedIn: 'root', stan w sygnałach", C["teal"], "".join([
         fe_card("interceptor", ic["fe_interceptor"], "authInterceptor", "HttpInterceptorFn", [
-            "dokleja Authorization: Bearer",
-            "401 → refresh → ponowienie żądania",
-            "brak sesji → /login",
+            "token i odpowiedź 401",
         ], ["auth"], **lay),
         fe_card("authsvc", ic["fe_gear_blue"], "AuthService", "user · isLoggedIn (signal)", [
-            "logowanie, rejestracja, wylogowanie",
-            "refresh przez HttpBackend (bez interceptora)",
-            "po zalogowaniu: migracja quizów gościa",
+            "sesja i odświeżenie",
         ], ["guest", "local", "session"], accent=C["blue"], tint=C["blue_bg"], width=260),
         fe_card("apisvc", ic["fe_gear_teal"], "QuizApiService", "/api/quizzes/**", [
-            "CRUD quizów, import, udostępnianie",
-            "ranking: start / finish / tabela",
-            "ID &lt; 0 → quiz gościa z pamięci lokalnej",
+            "quizy, import, ranking",
         ], ["auth", "guest"], accent=C["teal"], tint=C["teal_bg"], width=250),
         fe_card("scoresvc", ic["fe_gear_violet"], "QuizScoreService", "scoresVersion (signal)", [
-            "statystyki dzienne, liczba ukończeń",
-            "zapis ukończenia (idempotentny requestId)",
+            "statystyki ukończeń",
         ], accent=C["violet"], tint=C["violet_bg"]),
         fe_card("guestsvc", ic["fe_gear_amber"], "GuestQuizStorageService", "klucz: guestQuizzes", [
-            "quizy gościa (ID &lt; 0) bez konta",
+            "zestawy bez konta",
         ], ["local", "scoring"], accent=C["amber"], tint=C["amber_bg"]),
         fe_card("themesvc", ic["fe_gear_red"], "ThemeService", "effect()", [
-            "kolor akcentu z profilu",
-            "→ data-accent na &lt;html&gt;",
+            "kolor akcentu",
         ], ["auth"], accent=C["red"], tint=C["red_bg"], width=200),
     ]))
 
-    infra = layer("infra", "5 · NARZĘDZIA I PRZEGLĄDARKA", C["navy"], "#F8FAFC", "".join([
+    infra = layer("infra", "5 · NARZĘDZIA I PRZEGLĄDARKA", C["navy"], "".join([
         fe_card("utils", ic["fe_util"], "core/utils", "czyste funkcje", [
-            "quiz-zip.util — JSZip: build / parse ZIP",
-            "image.util — walidacja, odczyt obrazów",
-            "quiz-scoring.util — punktacja pytań",
-            "quiz-request.util — limity rozmiaru / tytułu",
+            "ZIP, obraz, punkty, limity",
         ], accent=C["navy"], tint=C["slate_bg"], width=280),
         fe_card("storage", ic["fe_storage"], "Pamięć przeglądarki", "Web Storage + cookie", [
-            "localStorage: user, guestQuizzes",
-            "sessionStorage: zapis rozgrywki",
-            "cookie HttpOnly: refresh token (poza JS)",
+            "local, session, cookie",
         ], accent=C["brown"], tint=C["brown_bg"], width=260),
         fe_card("api", ic["fe_api"], "Backend przez nginx", "environment.apiUrl = '/api'", [
-            "/api/users/** → user-service",
-            "/api/quizzes/** → quiz-service",
-            "/media/** → obrazy pytań (&lt;img&gt;)",
+            "brama i obrazy",
         ], accent=C["ink"], tint=C["slate_bg"], width=250),
     ]))
 
     legend = f'''legend [shape=plaintext, label=<
 <TABLE BORDER="1" STYLE="rounded" COLOR="{C["border"]}" CELLBORDER="0" CELLSPACING="4" CELLPADDING="2" BGCOLOR="{C["card"]}">
-  <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="{C["muted"]}"><B>LEGENDA</B></FONT></TD></TR>
-  <TR><TD WIDTH="60" HEIGHT="12" FIXEDSIZE="TRUE"><IMG SRC="{legend_glyph("association")}" SCALE="TRUE"/></TD>
-      <TD ALIGN="LEFT"><FONT POINT-SIZE="10">trasa / osadzenie w szablonie</FONT></TD></TR>
-  <TR><TD WIDTH="60" HEIGHT="12" FIXEDSIZE="TRUE"><IMG SRC="{legend_glyph("dependency")}" SCALE="TRUE"/></TD>
-      <TD ALIGN="LEFT"><FONT POINT-SIZE="10">żądanie HTTP / zapis w pamięci</FONT></TD></TR>
-  <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="{C["muted"]}">chipy na kartach = wstrzykiwane serwisy (inject),<BR ALIGN="LEFT"/>importowane utils i używana pamięć przeglądarki<BR ALIGN="LEFT"/></FONT></TD></TR>
+  <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="20" COLOR="{C["muted"]}"><B>LEGENDA</B></FONT></TD></TR>
+  <TR><TD WIDTH="72" HEIGHT="16" FIXEDSIZE="TRUE"><IMG SRC="{legend_glyph("association")}" SCALE="TRUE"/></TD>
+      <TD ALIGN="LEFT"><FONT POINT-SIZE="18">trasa / osadzenie w szablonie</FONT></TD></TR>
+  <TR><TD WIDTH="72" HEIGHT="16" FIXEDSIZE="TRUE"><IMG SRC="{legend_glyph("dependency")}" SCALE="TRUE"/></TD>
+      <TD ALIGN="LEFT"><FONT POINT-SIZE="18">żądanie HTTP / zapis w pamięci</FONT></TD></TR>
+  <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT POINT-SIZE="16" COLOR="{C["muted"]}">chipy na kartach = wstrzykiwane serwisy (inject),<BR ALIGN="LEFT"/>importowane utils i używana pamięć przeglądarki<BR ALIGN="LEFT"/></FONT></TD></TR>
 </TABLE>>];'''
 
     http = f'style=dashed, color="{C["ink"]}", penwidth=1.4, arrowhead=vee'
@@ -1835,11 +1913,12 @@ digraph Frontend {{
         compound="true",
         newrank="true",
         remincross="false",
+        bgcolor="#FFFFFF",
     )},
-    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — architektura frontendu</B></FONT><BR/><FONT POINT-SIZE="11" COLOR="{C["muted"]}">Angular 21 · komponenty standalone · sygnały · RxJS · serwowane przez nginx</FONT>>
+    label=<<FONT POINT-SIZE="20" COLOR="{C["ink"]}"><B>Courser — architektura frontendu</B></FONT>>
   ];
   node [fontname="Helvetica", shape=plaintext];
-  edge [fontname="Helvetica", fontsize=9, color="{C["line"]}", arrowsize=0.8];
+  edge [fontname="Helvetica", fontsize=12, color="{C["line"]}", arrowsize=0.8];
 
   {boot}
   {layouts}
@@ -1848,7 +1927,7 @@ digraph Frontend {{
   {infra}
   {legend}
 
-  main -> root [{route}, label=<<FONT POINT-SIZE="9" COLOR="{C["slate"]}"> bootstrap </FONT>>];
+  main -> root [{route}, label=<<FONT POINT-SIZE="12" COLOR="{C["slate"]}"> bootstrap </FONT>>];
   root -> mainlayout [{route}];
   root -> authlayout [{route}];
   {{ rank=same; mainlayout; navbar; sidebar; authlayout }}
@@ -1864,13 +1943,13 @@ digraph Frontend {{
   authlayout -> register [{route}];
 
   play -> apisvc [ltail=cluster_pages, lhead=cluster_services, color="{C["teal"]}", penwidth=2.4, arrowsize=1.1,
-                  minlen=2, xlabel=<<FONT POINT-SIZE="10" COLOR="{C["teal"]}"><B>inject()</B></FONT>>];
+                  minlen=2, xlabel=<<FONT POINT-SIZE="13" COLOR="{C["teal"]}"><B>inject()</B></FONT>>];
 
   authsvc -> interceptor [{http}];
   apisvc -> interceptor [{http}];
   scoresvc -> interceptor [{http}];
-  interceptor -> api [{http}, label=<<FONT POINT-SIZE="9"> HttpClient </FONT>>];
-  authsvc -> api [{http}, label=<<FONT POINT-SIZE="9"> /users/refresh </FONT>>];
+  interceptor -> api [{http}, label=<<FONT POINT-SIZE="12"> HttpClient </FONT>>];
+  authsvc -> api [{http}, label=<<FONT POINT-SIZE="12"> /users/refresh </FONT>>];
   authsvc -> storage [{store}];
   guestsvc -> storage [{store}];
   {{ rank=same; home; import; create; play; details; login; register }}
@@ -1947,7 +2026,18 @@ def main() -> None:
 
     for name, (factory, engine) in GENERATORS.items():
         out_name = f"{name}{suffix}"
-        source = resolve_card_splits(dot_bin, factory(), engine)
+        source = factory()
+        png_path = args.out / f"{out_name}.png"
+        if source.lstrip().startswith("@startuml"):
+            if args.keep_dot:
+                puml_path = args.out / f"{out_name}.puml"
+                puml_path.parent.mkdir(parents=True, exist_ok=True)
+                puml_path.write_text(source, encoding="utf-8")
+            render_plantuml(source, png_path)
+            if name == "02_database_schema":
+                pad_square_white(png_path)
+            continue
+        source = resolve_card_splits(dot_bin, source, engine)
         if args.keep_dot:
             dot_path = args.out / f"{out_name}.dot"
             dot_path.parent.mkdir(parents=True, exist_ok=True)
